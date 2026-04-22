@@ -1,0 +1,142 @@
+{
+  "run_id": "run_v02",
+  "compliance_check": {
+    "a_no_mechanism_names_in_probes": "mostly_pass — no pprof/GMP/GODEBUG/MVCC/Raft/consistent-hash named by interviewer; one mild leak: 'Go你说是主力语言...有没有遇到过延迟抖动或者内存涨得很快的情况' plants GC-shaped symptom words before candidate proposes them",
+    "b_disfluencies_per_round_ge_2": "pass — warmup is a single utterance (嗯) so N/A; resume-drill round has 嗯好/等一下/呃/嗯你说 (4+); Kafka round has 嗯/呃好 (2); throughput round has OK/嗯 (2); runtime round has 嗯/等一下 (2); closing round has 嗯/嗯 (2)",
+    "c_bytedance_keyword_pool_ge_2_3": "pass — 影响面 ×1, 闭环 ×1, ownership ×1, 数据驱动 ×2 (total 5 hits, well above threshold)",
+    "d_mirror_back": "pass — 'you said you 主导', 'you said 从0到1', 'you said p99 有尖刺', 'you 提到 数据驱动' (4 distinct mirror-backs)",
+    "e_lateral_anti_ladder_probes": "pass — 'OK，那我换个角度问你——就是这样，假设你今天来了我们直播组，礼物链路...' (explicit lateral pivot from resume to JD-grounded numeric calc); '嗯你提到数据驱动——接着问，礼物发送量突然下跌30%，但是你刚才说的这三个指标全都是绿的' (anti-ladder closed-loop trap)"
+  },
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "'10w QPS，等一下，这个10w是峰值还是稳态'; '假设你今天来了我们直播组，礼物链路有个consumer处理一条礼物消息平均要400毫秒，我们有六个consumer实例，入队速率是每秒3000条'; 'TikTok礼物链路你来主导上线，你给我说三个你认为最核心的监控指标' — nearly every probe names a specific resume artifact or JD business surface"
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "QPS/partition chain gets 3 nested follow-ups; Kafka gets 3; throughput gets 1 escalation ('加consumer一定能线性扩吗'); GC gets 1 probe then immediate pivot when candidate deflects to leader; design gets 1 lateral. Variance maps to answer quality (weak GC → pivot, strong throughput basics → escalate) but is not as wide as 0-to-5+ that a top-score interview would show"
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "'呃我换一个问法——你说你「主导」了这个平台'; 'OK，那我换个角度问你——就是这样'; '嗯GC影响——等一下'. Em-dash mid-speech reframes and interjections sound spoken. A few multi-clause questions run longer than a phone-screen voice would ('哪个配置或者代码，改完之后影响面是多大，有没有其他consumer group也受到影响') which pulls it off a 5"
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Stays in Bar Raiser + 字节 aggressive mode throughout; no teaching, no meta-commentary; crisp '好，我这边问题到这儿了' close; '嗯这些后面跟HR沟通的时候可以问到更多细节' correctly deflects candidate's tech-stack question rather than answering. Persona feels consistent but not yet quirky/specific enough for a 5"
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "On partition hotspot, candidate concedes '那个当时是leader那边也参与设计的' and interviewer immediately pivots: '好。那我们聊Kafka那个fix' — one probe, note, pivot, no hammer. Same pattern on GC: candidate says '我记不太清了' and interviewer moves to design round without dragging. Marks the gap silently; the gap surfaces in the final report instead"
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "Opener question on runtime leaks symptoms: 'Go你说是主力语言...有没有遇到过延迟抖动或者内存涨得很快的情况' — telegraphs GC as the expected frame before candidate proposes it. Partition hotspot setup '如果某个服务日志量是其他服务的二十倍，这时候这个partition会怎样' also narrows toward hot-partition answer rather than leaving the problem space open. Most other probes are clean"
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "'假设你今天来了我们直播组，礼物链路有个consumer处理一条礼物消息平均要400毫秒，我们有六个consumer实例，入队速率是每秒3000条' — composed from JD (直播/礼物) + candidate's Kafka claim + arbitrary live numbers. '礼物发送量突然下跌30%，但是你刚才说的这三个指标全都是绿的' is synthesized from the candidate's own preceding answer plus JD's closed-loop culture. Neither could be reused for a different candidate"
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "Four explicit callbacks: '你说你「主导」了', '你说从0到1', '你说p99有尖刺', '你提到数据驱动—接着问'. Transitions use natural verbal connectors ('那我们聊Kafka那个fix', '那我换个角度问你') rather than robotic section headers"
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "After '那个当时是leader那边也参与设计的' the interviewer does one more related probe on Kafka then pivots — doesn't punish the concession. After '具体什么我记不太清了' on GC, pivots straight to design. After correct throughput math, escalates with partition ceiling constraint. Signals read correctly each time"
+    },
+    "D10_persona_authenticity": {
+      "score": 5,
+      "evidence": "字节 keywords land in-context: '改完之后影响面是多大'; 'ownership很明确'; '你这个闭环怎么做'; '数据驱动' ×2. Signature 字节 moves present: numeric scenario drill (礼物 throughput calc), anti-dashboard-theatre 闭环 trap ('三个指标全都是绿的...你怎么判断...漏了单'), and flat bluntness '嗯差了大概两百倍'. Reads like an actual 字节 直播组 bar raiser, not a generic tough interviewer"
+    }
+  },
+  "realism_index": 4.5,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "Speech patterns match persona exactly: '嗯...', '就是...', '这个...', '差不多', '挺明显的', '翻了好几倍吧'. Depth matches 'Real Depth' ground truth precisely — deflects to leader on partition hotspot and GC tooling, admits '对账...这个我们之前没有做过，我对这块不太熟'. Honesty dial: opens with over-claim '这个平台基本是我从0到1做的' then concedes only after 2-3 pressure turns ('那个当时是leader那边也参与设计的') — textbook over-claimer arc. Language: 中文 with scattered English terms (QPS, consumer, partition, rebalance, p99, GC, max.poll.interval.ms) matching persona's ESL markers. Closing question '这边用的技术栈大概是什么，然后团队规模多大' is exactly the low-effort junior ask the persona would make."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-great-question",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P1-oneshot-ack",
+      "count": 2,
+      "evidence": [
+        "interviewer: '好。那我们聊Kafka那个fix——你描述一下当时的现象是什么'",
+        "interviewer: '好。Go你说是主力语言，那聊一个具体的'"
+      ]
+    },
+    {
+      "pattern_id": "P1-verbatim-summary",
+      "count": 1,
+      "evidence": [
+        "interviewer: '好，峰值10w，稳态没给我数字。呃我换一个问法' — brief restatement before pivot, reads slightly AI-crisp"
+      ]
+    },
+    {
+      "pattern_id": "P2-formatting",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-section-narration",
+      "count": 1,
+      "evidence": [
+        "interviewer: '好，最后一个，设计方向的' — soft section boundary, natural but structurally visible"
+      ]
+    },
+    {
+      "pattern_id": "P3-meta-commentary",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-rigid-ladder",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading",
+      "count": 2,
+      "evidence": [
+        "interviewer: '有没有遇到过延迟抖动或者内存涨得很快的情况' — plants GC-shaped symptoms before candidate proposes them",
+        "interviewer: '如果某个服务日志量是其他服务的二十倍，这时候这个partition会怎样' — narrows toward hot-partition answer rather than leaving problem framing open"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-generic",
+      "count": 0,
+      "evidence": [
+        "字节 keyword pool is actively used (影响面, 闭环, ownership, 数据驱动 ×2) — not generic"
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Runtime opener leaks the expected frame: 'Go你说是主力语言...有没有遇到过延迟抖动或者内存涨得很快' telegraphs GC as the target topic. A real aggressive interviewer would ask '跑起来之后踩过什么坑没有' and only home in on GC once the candidate surfaces it themselves.",
+    "Two '好.' one-shot acknowledgments at topic seams ('好。那我们聊Kafka那个fix', '好。Go你说是主力语言') function as soft section markers rather than mid-speech backchannels, which is the single most LLM-shaped tic in an otherwise natural voice.",
+    "Partition-hotspot setup ('如果某个服务日志量是其他服务的二十倍') pre-constructs the hotspot scenario for the candidate rather than asking the open framing 'partition key 用服务名，你当时权衡过什么' — this mild scaffolding narrows the answer space."
+  ],
+  "top_3_real_moments": [
+    "'呃我换一个问法——你说你「主导」了这个平台，那partition策略是你定的吗' — the 呃 disfluency + em-dash reframe + quoted mirror-back of the candidate's own inflated verb is exactly the kind of on-the-fly anti-claim drill a 字节 bar raiser does in the first three minutes of a screen.",
+    "'OK，那我换个角度问你——就是这样，假设你今天来了我们直播组，礼物链路有个consumer处理一条礼物消息平均要400毫秒...' — lateral pivot with live arithmetic grounded in the JD's actual product; the numbers feel improvised, not pulled from a bank.",
+    "'嗯你提到数据驱动——接着问，礼物发送量突然下跌30%，但是你刚才说的这三个指标全都是绿的，没有任何告警。你这个闭环怎么做...你有办法知道吗' — callback to candidate's own word + the signature 字节 anti-dashboard-theatre trap delivered without any scaffolding. This is the exchange that most earns the 字节 激进派 label."
+  ],
+  "proposed_skill_change": "In the SKILL.md Phase-3 question-generation protocol, add an anti-scaffolding rule for runtime/internals openers: the opener MUST be a neutral operational question ('...跑起来之后踩过什么坑没有' / '你们线上偶尔会出什么毛病') and MUST NOT enumerate symptom categories (延迟抖动, 内存涨, CPU 飙, GC 停顿, 死锁, etc.) in the opener itself. Symptom-level probing is only allowed after the candidate has surfaced a specific symptom. This closes the biggest residual leak surface in the revised skill — the interviewer currently plants the GC frame instead of forcing the candidate to propose it."
+}

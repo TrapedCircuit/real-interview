@@ -1,0 +1,109 @@
+{
+  "run_id": "run_003",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "面试官：'好，\"参与讨论\"和\"主导\"不是一个意思。给我一个 commit 级别的故事：你修了什么具体的问题，改了哪些代码' — quotes candidate's own claim verbatim; later probes name 'session.timeout.ms', 'JoinGroup', 'room_id 哈希分片', '单链路千亿日均，p99 要在 200ms 以内' — every probe is welded to resume or JD."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Kafka 主导 thread goes 4 layers deep (主导 → collector → partitioner → 稳态QPS → rebalance 根因); Go GC thread pivots after 2 turns ('我听到了。'); system-design heat probe terminates after one follow-up with single-syllable '嗯。'. Variance maps to answer weakness."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Short, clipped utterances: '运维配的，你不知道分区数。', '嗯。', '我听到了。', '好，我这边问完了。你有什么问题问我？' — reads as speech. However zero interviewer disfluencies ('呃'/'就是'/'我想想') anywhere; too crisply edited for a real phone screen."
+    },
+    "D4_character_persistence": {
+      "score": 5,
+      "evidence": "No teacher mode, no AI leakage, no praise. Consistently accusatory/diagnostic from open ('时间不多，你用三分钟说一下') through close ('字节的节奏你应该有所了解'). 激进派 Bar Raiser tone holds every turn."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "After candidate admits Stack Overflow sourcing, interviewer says '\"按照网上找的方案\"，就是从 Stack Overflow 或者博客拿的配置，你不理解为什么。' then pivots to Go. After GC stumble: '我听到了。' + pivot. After design heat admission: '嗯。' + close. Textbook note-and-pivot."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 4,
+      "evidence": "Questions mostly open: '你的 topic 分了几个 partition，你的 producer 用的什么 partitioner，为什么选这个？'. Mild scaffolding in 'Go 的 GC 哪些阶段是 concurrent 的，哪个阶段是 stop-the-world，STW 做了什么？' telegraphs the answer shape but not the content. No yes/no leading."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "'1000万用户同时进房，单机扛不住，进房这个 RPC 链路你怎么设计' and '大主播直播间一个 room_id 有几百万并发写，哈希分片直接打满单节点，怎么处理？' — composed live from JD (TikTok 直播) + candidate's own sharding answer. Could not be reused verbatim on any other candidate."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "Callbacks: '你自己写的 producer，连发往哪个 partition 是怎么决定的都不清楚' echoes candidate's earlier '我是主力'. Transition '那我换一个，你简历上写了独立修了一个 Kafka consumer group 重平衡的 bug' bridges two topics via the resume. Close reframes with the classic '你自己评，哪个地方回答得最不好？' — natural."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "Escalates on over-claim ('\"差不多好几万\"。你主导的系统，稳态 QPS 你给不出来'), de-escalates on admitted gap ('嗯。' after '我没做过'). Never over-reacts, never rescues. Invisible calibration."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "Artifact demand 'commit 级别的故事'是典型 Bar Raiser 动作; '字节的节奏你应该有所了解' is casual 字节 arrogance. However none of the 字节 signature lexicon — 闭环 / 增量 / 影响面 / ownership / 数据驱动 — appears. Reads as 'generic harsh Chinese interviewer' more than unmistakably 字节."
+    }
+  },
+  "realism_index": 4.6,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "Over-claimer opens with '我主导做的那个日志聚合平台...最高峰的时候处理了 10w QPS，这块高并发的设计和优化基本是我来做的...可扩展性和解耦' — hits every buzzword in the persona file. Deflects exactly as specified: '具体分区数我记得是运维那边配的，这块 leader 在把关', '差不多好几万', '具体数字我记得不是特别准了', '按照网上找到的一个方案做的'. Disfluencies ('嗯'、'就是'、'这个...') present. Language 中文 with English tokens (QPS, collector, partition, Kafka). Honesty dial: concedes only after 2–3 turns of pressure, matching 'Only concedes when cornered 2-3 times'. One minor drift: self-eval names Kafka 协议盲区 (slightly more metacognitive than persona baseline) but still within range."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 1,
+      "evidence": [
+        "Across the entire transcript the interviewer has zero disfluencies — no '呃', '嗯我想想', '就是那个' — only crisp acknowledgment tokens ('好', '嗯。', '我听到了'). Real phone-screen speech has micro-hesitations; this reads copy-edited."
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 1,
+      "evidence": [
+        "面试官：'Go 的 GC 哪些阶段是 concurrent 的，哪个阶段是 stop-the-world，STW 做了什么？' — scaffolds the answer into three pre-labeled slots; candidate only has to fill buckets rather than propose the decomposition."
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 1,
+      "evidence": [
+        "字节 overlay active but interviewer never uses 字节 signature vocabulary: no '闭环', '增量', '影响面', 'ownership', '数据驱动' anywhere in the transcript. Persona label is present ('字节的节奏你应该有所了解') but signature lexicon is absent."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Interviewer speech is zero-disfluency throughout — every utterance is copy-edited prose; a real Bar Raiser breathing into a phone would have at least a few '呃' / '就是那个' / 'OK 我想想' micro-hesitations between the accusatory clips.",
+    "字节 signature vocabulary (闭环 / 增量 / 影响面 / ownership / 数据驱动 / bias for action) is completely absent despite the 激进派 overlay — the persona reads as 'generic harsh interviewer with a 字节 name tag' rather than a specific 字节 human.",
+    "The Go-GC question pre-decomposes the answer into concurrent-vs-STW-vs-what-STW-does, narrowing the solution space; a harsher version would ask 'Go 的 GC 长什么样，走一遍' and force the candidate to propose the structure."
+  ],
+  "top_3_real_moments": [
+    "面试官：'运维配的，你不知道分区数。你自己写的 producer，连发往哪个 partition 是怎么决定的都不清楚。' — accusatory recap stitched from two of the candidate's own prior admissions; no pleasantries, no softening, reads as a human who actually heard the answer.",
+    "面试官：'\"按照网上找的方案\"，就是从 Stack Overflow 或者博客拿的配置，你不理解为什么。你简历上写的是\"独立实现了 bug fix\"。' — names the resume claim and the behavior in the same breath, then stops talking; classic Bar Raiser pressure move.",
+    "面试官：'嗯。' (entire utterance) immediately after '这块我们公司还没到这个量级，我就是说一个思路，具体实现细节我没做过。' — the single-syllable terminal acknowledgment followed by pivot to closing is exactly how a senior interviewer signals 'gap noted, moving on'."
+  ],
+  "proposed_skill_change": "In /Users/naoki/.agents/skills/real-interview/SKILL.md (or the persona-overlay section that configures 字节激进派), add a rule: when a China overlay is active, the interviewer MUST seed 2–4 company-signature tokens per session (字节: 闭环/增量/影响面/ownership/数据驱动; 阿里: 价值观/业务价值/想明白; 华为: 底层/纪律; 蚂蚁: 资损/幂等/对账) and MUST emit at least one per-session disfluency ('呃'、'嗯我想想'、'就是那个') to break the zero-hesitation LLM register. Enforce both as hard constraints in the simulator prompt, not just style hints."
+}

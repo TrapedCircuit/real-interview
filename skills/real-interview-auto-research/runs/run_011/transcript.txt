@@ -1,0 +1,69 @@
+[round 1 — warmup]
+
+INTERVIEWER: 先说说你最近两三年主要在做什么。三分钟以内, 重点讲你主动选择做的事, 不是被分配的。
+
+CANDIDATE: OK, 那我从头说一下。过去三年我在做两件事。一是主导了内部一个 multi-tenant metadata service 的重写, Go + Raft, 现在 P99 跑在 1.2 ms, 覆盖三个 DC。二是设计了一套 replication protocol, 现在公司里四个内部产品在用。两件事都是我从 0 开始定义问题的 — metadata service 之前那套是 ZooKeeper-based, 扩不上去; replication 那块是因为几个团队都在造各自的轮子, 我拉了一个 RFC 把大家需求统一了。
+
+INTERVIEWER: 嗯, 那你为什么要来做交易链路这个方向 — 你的背景是 infra, 交易是业务中台, 两个圈子差挺多的。
+
+CANDIDATE: 我确实是 infra 出身, 这个差异我是想明白了才来的。我的判断是: 交易链路最核心的技术挑战 — 一致性、资损防控、高可用 — 本质上是分布式系统问题, 只是场景换了。我做的 Raft-based metadata 处理的是 linearizable read + write, 和你们的支付幂等其实是同一类问题, 只是 failure domain 不同。真正需要补的是 Java 生态和交易业务上下文, 那是可以几个月 ramp up 的。分布式系统的 intuition 是我已经有的。
+
+[round 2 — resume drill-down 棱镜多角度]
+
+INTERVIEWER: 先别跳到结论。你说 P99 1.2 ms — 这个数是怎么测出来的, 在什么负载下?
+
+CANDIDATE: 具体说一下。我们的 benchmark 是跑在生产环境上的, 不是 isolated bench — 有个内部 canary pipeline, 每天跑 steady-state load, 大概 80k write QPS per DC, 读大概 3x。P99 1.2 ms 是 end-to-end, 从 client 发出到收到 committed response。这个数是在 leader 在本 DC 的情况下; 如果 leader 在另一个 DC, P99 大概是 8 到 10 ms, 因为有 cross-DC RTT。我们 SLO 定的是 5 ms local、50 ms cross-DC, 所以 local 有一些 headroom。
+
+INTERVIEWER: 行。你说三个 DC, single-leader Raft。给你一个具体场景: leader 在 DC1, DC1 和 DC2 之间网络 timeout, DC3 和 DC1 正常。这时候 DC2 的 client 发了一个 write, 你的系统里 client 会看到什么行为? coordinator 做什么?
+
+CANDIDATE: 先确认一下 — DC2 的 follower 到 DC1 leader 的 RPC 也全部 timeout 对吗? 还是只有 client 到 leader 的那条路断了?
+
+INTERVIEWER: DC2 和 DC1 之间所有 RPC 全 timeout, DC2 内部正常, DC3 和 DC1 正常。
+
+CANDIDATE: 那在这个 partition 下: DC1 加 DC3 还有 quorum, leader 继续服务 DC3 的 client。DC2 的 client write 会 timeout 在 network 层。我们 client 有 retry with leader redirect 逻辑 — 本 DC follower 还在, 它会把请求 forward 给 known leader; 但 DC2 的 follower 到 DC1 的连接也断了, forward 也会失败。Client 最终在三次 retry 后报 leader unavailable — 业务层看到的是一个明确的 write failure, 不是 silent data loss 或者 stale read。这里的 tradeoff 是我们选了 CP, 牺牲了 DC2 partition 期间的 write availability。当初有过争论, 有人想做 multi-leader 让 DC2 本地继续写, 但 metadata service 的 exactly-once guarantee 比 availability 重要 — 两个 DC 同时接受写再 reconcile, conflict resolution 的复杂度会破坏一致性保证。
+
+INTERVIEWER: 这个选择是你拍的板还是团队共识?
+
+CANDIDATE: 是我主导的设计, 但不是我一个人的决定。当时我们做了一个 design review, 认真讨论了三个 alternative: multi-leader with CRDT、leaderless with quorum write、还有最终选的 single-leader Raft。我写了一个 decision matrix, 在 consistency、availability、ops complexity、client simplicity 四个维度打分。tech lead 和 principal engineer 都 sign off 了 single-leader。三年下来没有发生过 split-brain, 这个选择我还是 confident 的。
+
+INTERVIEWER: 这样, 换个角度问你 — 这个 metadata service, 从业务价值来说给公司带来了什么? 你有没有做过这个归因?
+
+CANDIDATE: 坦白说这不是我们当时直接追踪的 metric。我们追的是 SLO 和 dependent service 的 P99。具体是: ZooKeeper 那套在高峰期 P99 飙到 50-80 ms, 切换之后降到 1.2 ms local。这个 latency improvement 让上层 search index pipeline 的 cache hit rate 从 91% 升到了 96%。间接业务价值: search 的 relevance freshness 提高了, 但能不能直接转化成 GMV, 我们没有做直接的 A/B test 去量化。这是我的一个 gap — 在 infra 团队更多是 platform metric 驱动, 和业务 metric 的连接不够直接。
+
+INTERVIEWER: 嗯, 另一个角度 — 你说 RFC 推动了 cross-org adoption。其他团队为什么要放弃自己的实现跟着你走? 最大的阻力是什么?
+
+CANDIDATE: 最大的阻力是 not-invented-here。三个团队各自有 replication 实现, 都觉得自己场景特殊。我的策略是先不说"你应该用我们的", 而是先理解他们的需求, 找哪些是共性需求、哪些是真正的 special case。花了大概六周做了三轮 1:1 design session。发现三个团队的核心需求有 80% 重叠, 特殊需求可以通过 plugin interface 满足。我在 RFC 里明确写了这个协议不解决你的 edge case X, application layer 要自己处理, 不是 one-size-fits-all。这种诚实反而赢得了信任。最后两个团队主动迁移了, 第三个团队保留了自己的实现但 align 了 wire format。
+
+[round 3 — hard design: 交易核心链路一致性 tradeoff]
+
+INTERVIEWER: 切到 design。淘天交易链路: 下单、支付、履约, 峰值百万 QPS。你来 framing 一下这三个阶段的 consistency model 应该怎么想 — 不用全讲, 先告诉我你从哪里开始。
+
+CANDIDATE: 先 scope 一下 — 支付那块是接入外部支付系统的, 还是内部清算?
+
+INTERVIEWER: 先按内部清算讲, 外部是 extension。
+
+CANDIDATE: 行。我的 framing 是: 不同阶段对 consistency 的要求不对称, 不应该用一把锁解决所有问题。下单阶段我做 optimistic locking 加 idempotency key, 因为这里 conflict rate 低, 主要问题是 duplicate submit; 支付阶段是最强一致性要求的, 我会选 TCC 而不是 SAGA — TCC 的 confirm/cancel 是 synchronous, 可以在几百毫秒内收到确定性结果, 而 SAGA 的 compensate 是异步补偿, 在"钱已经扣了"的场景里, 补偿失败的窗口期代价太高; 履约阶段反过来, fulfillment 有一定延迟容忍, 我会用 message queue 加 幂等 consumer 加 对账, 接受 eventual consistency。整个链路的资损防控 anchor 是支付 TCC — 如果 TCC confirm 没有收到 ack, 我不让下游状态 commit。
+
+INTERVIEWER: 你说 TCC confirm 几百毫秒有确定性结果 — 但 confirm 调用本身也会 timeout。那 confirm timeout 之后, 你的系统里具体发生了什么? client 看到什么?
+
+CANDIDATE: 对, 这是 TCC 最难的地方。我的设计是: coordinator 本地有一个 pending transaction log, 持久化到强一致存储。Confirm timeout 之后, coordinator 不立刻报错给 client — 先触发 retry confirm, 最多三次, 因为 confirm 本身是 idempotent 的, 有 transaction ID 做 key。三次 retry 全失败, coordinator 进入 resolve 流程: 向参与者查询 transaction state — 如果所有参与者 state 是 reserved, 发 cancel; 如果有任何一个 participant 已经 confirmed, force confirm 其他人。最终 client 收到的是有 latency 但 deterministic 的 result, 不是 ambiguous failure。这里的核心 assumption 是参与者的 try/confirm/cancel 都必须幂等, 且 participant state 是持久化的, crash 后不丢失。如果 participant crash 且 log 没有 flush, 就进入 manual compensation 流程 — 这才是真正的资损风险点。
+
+INTERVIEWER: 行, 再换一个角度 — 你选 TCC 不选 SAGA 的 tradeoff 讲了, 但 TCC 本身的 overhead 是什么? 百万 QPS 下怎么估?
+
+CANDIDATE: TCC 的 overhead 主要三块。一是额外 RPC round: try 加 confirm 是两次同步 RPC, SAGA 只有一次 execute; 在百万 QPS 下如果 try 到 confirm 平均加 5 ms latency, 整个链路的 P99 budget 就少了 5 ms, 这是实在的 trade。二是 coordinator 的 log write: 每笔交易要 write 加 fsync 到 coordinator transaction log, SSD 上 fsync 大概 0.5 到 1 ms, 百万 QPS 下 coordinator 的 I/O 是瓶颈, 需要 shard coordinator。三是 lock 持有时间: try 阶段会 reserve 资源, 如果某个 confirm 慢, 这个 reservation 会 block 后续同一资源的 try — 在秒杀库存这种 high-contention 场景会很明显。所以我的结论不是 TCC 永远好 — 对支付这个场景代价可控且风险窗口明确; 对秒杀库存, TCC 的 lock 持有问题更大, 可能需要换 SAGA 或者 reservation-based approach。
+
+INTERVIEWER: 这样。上一层思考一下 — 你刚才从 infra 角度在抽象 TCC 的 distributed protocol semantics。但我直接问你: 你凭什么来做这个 P7/P8 的位置? 我们这边有做了五年交易链路的 Java 同学。
+
+CANDIDATE: 我理解这个质疑, 这个问题我自己也想过。说实话, 如果你要的是一个对阿里中间件生态最熟的人、能马上接手 Seata 配置、熟悉 RocketMQ 事务消息, 我现在不是最快的选项。但你 JD 里写的是"顶层架构设计"和"推动技术体系升级" — 这两件事需要的核心能力是全局视角和对 distributed system fundamentals 的深刻理解。我做 Raft consensus 和 replication protocol 让我能在看到一个设计的时候, 快速识别它在 failure scenario 下坏在哪里。这个 intuition 不是背 Java API 能得到的。当然 Java 和交易业务上下文我会补 — 但如果最终判断是"你会 Seata 吗", 我不如你们内部候选人。如果判断是"你能让这个系统变得更好", 我有信心。
+
+[closing]
+
+INTERVIEWER: 最后一个问题。你说 replication protocol 被四个 product 采用 — 说一件你当时做对了、现在还认为正确的决策, 和一件你今天会推翻的。
+
+CANDIDATE: 做对了的: 我坚持把 wire format 和 consensus logic 解耦, 让 log entry 只存 opaque bytes 加 metadata, 不编入 application-specific payload。这个决定让三年后的 schema evolution 几乎没有 migration pain, 因为 replication layer 不需要知道 payload 格式。做错了的: 我低估了 read path 的需求。设计时假设 majority 的 read 从 leader 走, 对 follower read 只做了 best-effort。后来有一个 product 需要 stale read from follower 加 bounded staleness, 我们没有 expose 这个 knob, 他们只能走 leader, leader 成了 read 的瓶颈。如果重来, 第一天就 design in bounded-staleness read from follower, 有 clean API 的那种。
+
+INTERVIEWER: 你有什么想问我的?
+
+CANDIDATE: 有一个问题 — 交易链路这边现在最大的技术挑战是什么? 是 scale 方向的, 还是更多是 reliability、资损防控这个方向的? 我想理解如果加入, 前三个月最 critical 的问题是什么。
+
+INTERVIEWER: 现在最头疼的是两块: 一个是 TCC coordinator 在大促峰值下的 throughput 上限, 另一个是 cross-team 对幂等 key 的设计标准不统一, 导致对账有 gap。你今天回答里都碰到这两个点了。行, 今天就到这里。

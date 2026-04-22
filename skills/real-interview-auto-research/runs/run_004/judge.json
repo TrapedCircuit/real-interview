@@ -1,0 +1,105 @@
+{
+  "run_id": "run_004",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "interviewer: 'Let's shift to the sidecar. 40 milliseconds to 12 at p99. Walk me through how you found where those 28 milliseconds were going.' — nearly every probe names a specific number, project, or JD requirement (HLC, Merkle fan-out, std::sync::RwLock, 11 nines, exabyte, 40-plus regions, on-call 60% cut)."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Round 1 gets 1 follow-up ('what were you willing to give up'), Round 2 CRDT gets a 4-rung ladder (data model → HLC vs vector clocks → anti-entropy → Merkle fan-out), Round 4 JD gets zero follow-ups after the honest scale-gap answer ('Fair.'), closing gets 2. Variance is real but never swings to 0 or 5+."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Short spoken fragments like 'Fair.' and 'Write-through. Put blocks until backend confirms.' and 'Two things.' read like a phone screen — but there are zero 'um'/'uh'/'I mean' disfluencies or thinking-aloud pauses anywhere, which is the remaining tell."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Principal-Engineer register holds from 'Walk me through where you've been focusing...' through 'Questions for me?' with no AI/teacher leaks. Socratic, terse, demands rationale — consistent, but doesn't have an idiosyncratic quirk that would make it a specific human rather than 'generic tough staff engineer'."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "When candidate conceded the Send+Sync bound gap ('I should've put that bound on the struct, that's a gap'), interviewer did not teach or hammer — immediately pivoted to the panic scenario ('And walk me through what happens if the task panics after the backend write...'). Single probe → move on. Not a 5 because candidate was strong so the pivot strategy wasn't deeply tested."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 4,
+      "evidence": "'Give me a concrete case where tokio::sync::RwLock is actually the wrong choice, even in async code.' is neutrally framed — the candidate has to propose. 'what's the actual problem beyond the futex contention you mentioned?' uses the candidate's own word as a foothold, not as a telegraph. No 'would you perhaps use X here' scaffolding anywhere."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "'What was the Merkle tree fan-out?' and 'So std::sync::RwLock in an async context — what's the actual problem beyond the futex contention you mentioned?' are composed live from the candidate's own prior utterances. These questions could not have been asked to any other candidate in this run — they hang on specific phrases the candidate had just produced."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Transition 'Let's shift to the sidecar. 40 milliseconds to 12 at p99' is a real callback to the resume + smooth pivot. 'Fair.' as the only bridge before moving to the on-call question is natural. No '[section 2: coding]' narration in speech. Missing: a genuine aside or mid-topic reframe that a 5 would show."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Candidate's final honest C++/scale admission is met with 'Fair.' — interviewer respects the signal and pivots to on-call rather than drilling a gap the candidate already marked. Calibration is invisible-ish but the escalation ladder on CRDTs is slightly mechanical (4 rungs on a strong topic without any 'OK, I'll stop' beat)."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "'The internal story, not the resume version.' and the relentless drill from candidate's own words ('You said \"config values available in every region without consensus\" — what were you willing to give up?') read authentically Google-L5/Principal. Missing one small idiosyncrasy — no design-doc probe, no writing-culture aside — that would push to 5."
+    }
+  },
+  "realism_index": 4.2,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C6 persona calls for measured pace, specific numbers, professional pushback, and named learning edges. Candidate delivers: 'Quick clarification — write-through meaning put shouldn't return until the backend confirms?' (pushback on ambiguity), 'In hindsight I'd have used depth two' (unprompted self-critique), 'I should've put that bound on the struct, that's a gap' (honest concession), 'reading is not the same as operating... My primary is Rust and Go. I'm confident in Go. C++ at the scale and complexity of a GCS codebase would need ramp-up time' (named learning edge). Technical depth matches 'genuinely solid' dial — real HLC/Merkle/tokio-console specifics with production numbers, not over-claimed. English register is native US, no ESL markers (persona is English US native, correct)."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 1,
+      "evidence": [
+        "Across 16 interviewer utterances there is not a single disfluency, filler, or thinking-aloud moment — no 'hm', 'uh', 'I mean', 'let me think'. Every question lands clean on the first try ('OK. I want you to write a concurrent write-through cache in Rust — pseudo-syntax is fine, but be explicit about types. The API is get and put, both async. Writes go to cache and also persist to a storage backend...')."
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona",
+      "count": 0,
+      "evidence": []
+    }
+  ],
+  "top_3_performative_findings": [
+    "Zero disfluencies across the entire interviewer channel — no 'hm', no 'uh', no mid-sentence reformulations. Real phone screens have at least 2–4 of these per round; this reads as written-then-spoken prose.",
+    "The coding prompt is delivered in one clean uninterrupted paragraph with all constraints front-loaded ('pseudo-syntax is fine, but be explicit about types. The API is get and put, both async. Writes go to cache and also persist to a storage backend. Multiple concurrent puts to the same key should serialize — last write wins by arrival order at the cache layer. No eviction needed. Type signature first, then implementation.'). Real interviewers leak constraints incrementally or answer follow-up clarifications instead of preempting them all.",
+    "The CRDT drill-down ladder is suspiciously uniform in step size — data model → HLC-vs-vector-clocks → anti-entropy → Merkle fan-out — four clean rungs with no sideways detour, no moment where the interviewer grabs onto something unexpected the candidate said (e.g., the 'documented that explicitly and told clients not to write the same key more than once per 10 milliseconds' line is an obvious human-interviewer bait that gets ignored)."
+  ],
+  "top_3_real_moments": [
+    "'Fair.' as the entire response to the candidate's honest C++/exabyte-scale concession. A performative interviewer would have validated, summarized, or taught; this one just accepts the signal and pivots to on-call. Very phone-screen.",
+    "'Two things. Is DashMap Send plus Sync here? And walk me through what happens if the task panics after the backend write but before the cache update. What does a subsequent reader see?' — reads like an engineer reacting to code they just saw, not a prepped question. Dual-pronged probe with the casual 'Two things' framing is a real-human tell.",
+    "'Write-through. Put blocks until backend confirms.' — terse clarification response with no preamble, no 'great question', just the answer. Behaves like someone actually running an interview, not narrating one."
+  ],
+  "proposed_skill_change": "In `real-interview/SKILL.md` (interviewer-generation section), add an explicit anti-polish rule: 'The interviewer must include at least 2 natural disfluencies per round — e.g., \"hm\", \"OK so\", \"yeah — let me\", a trailing-off thought, or a mid-sentence reformulation. Delivering every question as a single clean take is the single most reliable LLM tell.' Additionally, require that at least one follow-up per session pick up an unexpected side-detail the candidate volunteered (e.g., the candidate's '10 millisecond write guidance' here), not the obvious next rung on the topic ladder — this breaks the uniform drill-down pattern that makes the interview feel curated."
+}

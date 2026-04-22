@@ -1,0 +1,111 @@
+{
+  "run_id": "run_011",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Nearly every probe cites a concrete artifact from the candidate's answers. Examples: 'P99 1.2 ms — 这个数是怎么测出来的, 在什么负载下?'; 'leader 在 DC1, DC1 和 DC2 之间网络 timeout, DC3 和 DC1 正常'; 'TCC confirm 几百毫秒有确定性结果 — 但 confirm 调用本身也会 timeout'; 'replication protocol 被四个 product 采用 — 说一件你当时做对了、一件你今天会推翻的'. No generic 'tell me about a project' anywhere."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Round 1 = 2 turns (warmup + pivot motivation, then moves on). Round 2 = 5 distinct angles on a single project. Round 3 = 3 drill probes. Closing = 2. Not uniform 2-3, clearly varies with answer weight — the weak 业务价值 answer gets a single acknowledgment and pivot, the strong TCC answer gets hammered on overhead. Not a perfect 5 because there's no genuine 0-followup moment."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Mostly natural conversational Chinese: '先别跳到结论', '行。你说三个 DC', '这样, 换个角度问你', '行, 今天就到这里'. Short utterances, no markdown, no bullets. Slight stiffness in the setup like '先说说你最近两三年主要在做什么。三分钟以内'—reads as a prepared opener. No real disfluencies (um/啊) anywhere, which keeps it from a 5."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Consistent skeptical Alibaba architect throughout. Zero AI leaks, zero teacher voice. Signature moves: '先别跳到结论', '这个选择是你拍的板还是团队共识?', '你凭什么来做这个 P7/P8 的位置? 我们这边有做了五年交易链路的 Java 同学'. Persona feels specific but lacks idiosyncratic quirks that would hit 5."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "Candidate admits 'Java 可以几个月 ramp up' and '和业务 metric 的连接不够直接'. Interviewer notes silently and pivots: after the 业务价值 gap he transitions to 'RFC 推动了 cross-org adoption' rather than hammering or teaching. Clean note-and-pivot. Not 5 because the gap isn't explicitly marked or revisited for depth calibration."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 5,
+      "evidence": "Questions are genuinely open and non-telegraphing: 'client 会看到什么行为? coordinator 做什么?', 'confirm timeout 之后, 你的系统里具体发生了什么?', 'TCC 本身的 overhead 是什么? 百万 QPS 下怎么估?'. No keyword-hint leading. No yes/no answer-embedded questions."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "DC1/DC2/DC3 partition scenario is custom-synthesized from candidate's own '三个 DC, single-leader Raft' setup — couldn't be asked to a different candidate. '你凭什么来做这个 P7/P8' is bespoke to the infra→交易 pivot the candidate declared in round 1. '做对了/会推翻' closer is keyed to the specific 'used by 4 internal products' claim."
+    },
+    "D8_conversational_flow": {
+      "score": 3,
+      "evidence": "Good callback at close — '你今天回答里都碰到这两个点了' ties to the earlier TCC coordinator and 幂等 key discussion. Natural transitions like '这样, 换个角度'. HOWEVER, explicit stage headers in the transcript — '[round 1 — warmup]', '[round 2 — resume drill-down 棱镜多角度]', '[round 3 — hard design: 交易核心链路一致性 tradeoff]', '[closing]' — are a structural framing tell from the simulator, and the 'inline' '切到 design' is mildly meta. That costs a point."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Honors candidate's clarifying push-back cleanly: when candidate asks '先确认一下 — DC2 的 follower 到 DC1 leader 的 RPC 也全部 timeout 对吗?', interviewer answers precisely and lets the candidate proceed. Escalates on strength (deep TCC drill into overhead) and pivots on gap (业务价值). Not 5 because the calibration is visible rather than invisible — the pivot beats are audible."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "棱镜 multi-angle probing is explicitly executed on the metadata service project: (1) technical = DC partition scenario, (2) ownership = 拍板 or 共识, (3) 业务价值 = 给公司带来了什么, (4) cross-team influence = RFC adoption/阻力. That is textbook 四棱镜. 阿里 keywords hit: '业务价值' ('从业务价值来说给公司带来了什么? 你有没有做过这个归因?'), '上一层思考' ('上一层思考一下'), '抽象' ('你刚才从 infra 角度在抽象 TCC 的 distributed protocol semantics'). Missed: '拿结果', '体感', '全局视角', '想明白', 新六脉/价值观. Strong but not complete."
+    }
+  },
+  "realism_index": 4.2,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C7 persona executed faithfully. Bilingual 中英混合 throughout ('OK, 那我从头说一下', 'client retry with leader redirect'). Clarifying-assumption-first: '先确认一下 — DC2 的 follower...', '先 scope 一下 — 支付那块是接入外部支付系统的, 还是内部清算?'. Push-back present (asks for partition boundary before answering). Specific numbers everywhere: 80k write QPS, 1.2ms local / 8-10ms cross-DC, 5ms SLO, 0.5-1ms fsync, 91%→96% cache hit. Honesty dial correct: volunteers 'Java 可以几个月 ramp up' and '和业务 metric 的连接不够直接 — 这是我的一个 gap'. Failure story structural not personal: 'low-estimate read path 需求'. Depth matches Staff-strong — Raft quorum, TCC resolve, coordinator sharding, CP vs multi-leader+CRDT tradeoff all handled without prompting."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 2,
+      "evidence": [
+        "INTERVIEWER: 嗯, 那你为什么要来做交易链路这个方向",
+        "INTERVIEWER: 嗯, 另一个角度 — 你说 RFC 推动了 cross-org adoption"
+      ]
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 5,
+      "evidence": [
+        "[round 2 — resume drill-down 棱镜多角度]",
+        "[round 3 — hard design: 交易核心链路一致性 tradeoff]"
+      ]
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 1,
+      "evidence": [
+        "阿里 overlay keyword pool only partially deployed: '业务价值', '上一层思考', '抽象' present, but '拿结果', '体感', '全局视角', 新六脉/价值观 framing are absent across all 4 rounds — no '这个项目你拿了什么结果' style probe anywhere."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Structural stage-direction headers leak the simulator: '[round 1 — warmup]', '[round 2 — resume drill-down 棱镜多角度]', '[round 3 — hard design: ...]', '[closing]' — a real transcript would not be self-annotated with what the round is *about* (especially '棱镜多角度', which names the technique being deployed).",
+    "阿里 keyword pool coverage is incomplete: signature phrases '拿结果', '体感', '全局视角', '想明白' never appear in interviewer utterances, and no explicit 价值观/新六脉 framing. The 业务价值 probe ('从业务价值来说给公司带来了什么? 你有没有做过这个归因?') is good but one-shot — it doesn't recur as the 阿里 interviewer culturally would.",
+    "Zero disfluencies or backchannels anywhere (no 啊, 呃, mid-sentence hesitation). Every interviewer turn is clean prose-length sentences — real Chinese tech interviewers produce more 'um 那个' and sentence restarts, especially mid-probe."
+  ],
+  "top_3_real_moments": [
+    "DC1/DC2/DC3 partition scenario is custom-synthesized live from the candidate's '三个 DC, single-leader Raft' answer with a specific asymmetric partition topology ('DC2 和 DC1 之间所有 RPC 全 timeout, DC2 内部正常, DC3 和 DC1 正常') — this reads as an interviewer drawing on a whiteboard, not pulling from a bank.",
+    "The unsolicited pressure-test '你凭什么来做这个 P7/P8 的位置? 我们这边有做了五年交易链路的 Java 同学' lands with signature 阿里 bluntness — it is specific, competitive, uses the candidate's own infra→交易 pivot against him, and is preceded by '上一层思考一下', which is exactly the 棱镜 reframe move.",
+    "四棱镜 executed on a single project: the metadata service is probed from (1) technical failure mode, (2) decision ownership ('拍板 or 共识'), (3) 业务价值 归因, (4) cross-team influence/阻力 — four distinct angles on one artifact. Closing callback '你今天回答里都碰到这两个点了' ties the TCC coordinator throughput + 幂等 key themes back to the candidate's earlier answers, which is a real-interviewer move."
+  ],
+  "proposed_skill_change": "In the 阿里 overlay section of the simulator prompt, promote full keyword-pool rotation — require at least one of '拿结果' / '你拿了什么结果' in every interview, and inject 新六脉/价值观 framing into one round (e.g., a behavioral question framed as 价值观 verification, not just 业务价值). Separately, strip explicit round-label stage directions like '[round 2 — resume drill-down 棱镜多角度]' from the emitted transcript — let the 棱镜 structure show through behavior, not annotation."
+}

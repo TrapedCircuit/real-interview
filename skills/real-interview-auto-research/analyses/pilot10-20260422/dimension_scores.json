@@ -1,0 +1,200 @@
+{
+  "batch_id": "pilot10-20260422",
+  "n_runs": 10,
+  "headline": {
+    "realism_index_mean": 4.3,
+    "realism_index_min": 3.8,
+    "realism_index_max": 4.8,
+    "candidate_fidelity_mean": 4.88
+  },
+  "dimension_scores": {
+    "D1_specificity": {
+      "mean": 5,
+      "min": 5,
+      "max": 5,
+      "n": 10
+    },
+    "D2_followup_variance": {
+      "mean": 3.8,
+      "min": 3,
+      "max": 4,
+      "n": 10
+    },
+    "D3_voice_naturalness": {
+      "mean": 4.3,
+      "min": 4,
+      "max": 5,
+      "n": 10
+    },
+    "D4_character_persistence": {
+      "mean": 4.3,
+      "min": 4,
+      "max": 5,
+      "n": 10
+    },
+    "D5_weakness_handling": {
+      "mean": 4.4,
+      "min": 4,
+      "max": 5,
+      "n": 10
+    },
+    "D6_answer_leak_avoidance": {
+      "mean": 3.6,
+      "min": 3,
+      "max": 5,
+      "n": 10
+    },
+    "D7_question_freshness": {
+      "mean": 4.7,
+      "min": 4,
+      "max": 5,
+      "n": 10
+    },
+    "D8_conversational_flow": {
+      "mean": 4.3,
+      "min": 3,
+      "max": 5,
+      "n": 10
+    },
+    "D9_calibration_realism": {
+      "mean": 4.4,
+      "min": 4,
+      "max": 5,
+      "n": 10
+    },
+    "D10_persona_authenticity": {
+      "mean": 4.2,
+      "min": 3,
+      "max": 5,
+      "n": 10
+    }
+  },
+  "pattern_counts": {
+    "P1": {
+      "count": 7,
+      "runs_affected": 10
+    },
+    "P2": {
+      "count": 0,
+      "runs_affected": 10
+    },
+    "P3": {
+      "count": 7,
+      "runs_affected": 10
+    },
+    "P4": {
+      "count": 1,
+      "runs_affected": 10
+    },
+    "P5": {
+      "count": 4,
+      "runs_affected": 10
+    },
+    "P6": {
+      "count": 11,
+      "runs_affected": 10
+    },
+    "P7": {
+      "count": 2,
+      "runs_affected": 10
+    },
+    "P8": {
+      "count": 3,
+      "runs_affected": 10
+    }
+  },
+  "proposed_changes": [
+    {
+      "run": "run_001",
+      "text": "In /Users/naoki/.agents/skills/real-interview/SKILL.md, add an 'Answer-leak avoidance' rule to the interviewer-voice section: when probing a known anti-pattern (check-then-act, TOCTOU, thundering herd, 悬挂事务, etc.), never put the anti-pattern name in the question — ask the behavioral symptom ('并发下两个重试同时打过来会发生什么?') and let the candidate surface the term. Also add a negative example pair ('why didn't you use Seata?' vs '你们当时对比了哪些分布式事务方案,怎么选的?') so the model stops presupposing the critique target."
+    },
+    {
+      "run": "run_003",
+      "text": "In /Users/naoki/.agents/skills/real-interview/SKILL.md (or the persona-overlay section that configures 字节激进派), add a rule: when a China overlay is active, the interviewer MUST seed 2–4 company-signature tokens per session (字节: 闭环/增量/影响面/ownership/数据驱动; 阿里: 价值观/业务价值/想明白; 华为: 底层/纪律; 蚂蚁: 资损/幂等/对账) and MUST emit at least one per-session disfluency ('呃'、'嗯我想想'、'就是那个') to break the zero-hesitation LLM register. Enforce both as hard constraints in the simulator prompt, not just style hints."
+    },
+    {
+      "run": "run_004",
+      "text": "In `real-interview/SKILL.md` (interviewer-generation section), add an explicit anti-polish rule: 'The interviewer must include at least 2 natural disfluencies per round — e.g., \"hm\", \"OK so\", \"yeah — let me\", a trailing-off thought, or a mid-sentence reformulation. Delivering every question as a single clean take is the single most reliable LLM tell.' Additionally, require that at least one follow-up per session pick up an unexpected side-detail the candidate volunteered (e.g., the candidate's '10 millisecond write guidance' here), not the obvious next rung on the topic ladder — this breaks the uniform drill-down pattern that makes the interview feel curated."
+    },
+    {
+      "run": "run_005",
+      "text": "In real-interview/SKILL.md (or the coding-round section), add a rule: the live-coding prompt must be synthesized from the JD's domain surface or a real artifact in the candidate's resume — not a canonical textbook problem (token bucket, LRU cache, rate limiter, two-sum variants) unless the JD explicitly calls for one. Require at least one JD-specific noun in the prompt (here: 'inference request', 'worker pool', 'model_id', 'GPU slot'). This would have forced a prompt like 'write the enqueue path that picks a worker pool given model_id and per-pool queue depth' instead of a generic Redis token-bucket, keeping freshness consistent with the rest of the interview."
+    },
+    {
+      "run": "run_006",
+      "text": "Tighten D6: add a simulator rule that probes must not embed the mechanism they are testing. Specifically forbid if-clauses and yes/no framings that contain the target concept (e.g., rewrite 'false sharing 检查过吗？两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用' to a neutral open form like '拆锁之后 p99 还有残余抖动吗？你怎么排查的？'). Also enforce a one-probe-per-utterance cap for R3-style kernel drills to reduce P5 length-register tells."
+    },
+    {
+      "run": "run_007",
+      "text": "Add a 'no yes/no mechanism probes' rule to the interviewer prompt: when probing a candidate's mental model (rendering, caching, concurrency), the interviewer must ask open 'how does X interact with Y?' or 'what triggers Z?' instead of 'does X protect Y?' or 'what happens if you pass an unmemoized callback?'. The current prompt produces clean pivots and natural voice, but the depth probes collapse into confirmable binaries that telegraph the intended answer, which is the main leak in an otherwise strong run."
+    },
+    {
+      "run": "run_008",
+      "text": "In `real-interview/SKILL.md` (resume drill-down and verbal system design sections), add an anti-ladder rule: 'In any 4+-probe round, at least one probe must be lateral — snap back to an earlier resume claim, jump to an orthogonal failure mode, or challenge the candidate's framing rather than drilling deeper into the same thread. Pure monotonic escalation ladders read as LLM-designed even when each probe is well-composed.' Additionally, flag P6-style leading premises: interviewer questions must not embed false assumptions the candidate is forced to correct — use open framings ('what's the failover story for that dedup table?') instead of premise-loaded ones ('...when the new leader doesn't have that table')."
+    },
+    {
+      "run": "run_009",
+      "text": "When probing a category the candidate missed, forbid naming that category in the probe. Replace prompts like 'Anything on the infrastructure side — outside the JVM entirely?' with neutral re-openers such as 'anything else on that list?' or 'is that everything?'. Rationale: naming the missed bucket converts a signal question into a leading question and inflates apparent coverage. Add this as an explicit rule under the interviewer prompt's answer-leak-avoidance section, with the infra-vs-JVM phrasing as a named bad example."
+    },
+    {
+      "run": "run_010",
+      "text": "Tighten the 字节 persona lexical overlay: require the interviewer (not just the candidate) to use at least 2 of {闭环, 增量, 影响面, 数据驱动} as probe verbs — e.g. mirror them back at the candidate once they appear ('你说闭环——闭环里谁负责 rollback？', '影响面怎么量化？'). Additionally, replace any Socratic yes/no question that embeds the solution keyword (like '会不会把热数据做进程内缓存…') with a neutral bottleneck prompt ('这条读路径的瓶颈你怎么打？') so the candidate must propose the pattern unaided. Finally, inject one true disfluency per round (呃/那个/就是) to break the LLM-tidy prosody floor."
+    },
+    {
+      "run": "run_011",
+      "text": "In the 阿里 overlay section of the simulator prompt, promote full keyword-pool rotation — require at least one of '拿结果' / '你拿了什么结果' in every interview, and inject 新六脉/价值观 framing into one round (e.g., a behavioral question framed as 价值观 verification, not just 业务价值). Separately, strip explicit round-label stage directions like '[round 2 — resume drill-down 棱镜多角度]' from the emitted transcript — let the 棱镜 structure show through behavior, not annotation."
+    }
+  ],
+  "top_3_performative_per_run": {
+    "run_001": [
+      "P6 leading: 'check-then-act 在这里有什么问题,你怎么解?' packages the exact anti-pattern name into the question — a real staff interviewer would more likely say '并发下这个重试逻辑会不会有问题?' and let the candidate surface the term.",
+      "P3 structural recap: the 'you凭什么' setup enumerates four candidate admissions in a list cadence ('方案你来定,评审你来组织,编码交给模块同学,中间件封装的你说不清楚,数字也没有') — rhetorically powerful but has the shape of a templated bullet summary before the punch, a pattern LLM interviewers over-use.",
+      "P1 one-shot acknowledgments: every interviewer turn except one opens with a single '嗯。' / '好。' / '行。' followed by a period and then the real question. Real speech tends to merge the backchannel into the next clause ('嗯那你说的这个') rather than stand it off as a sentence."
+    ],
+    "run_003": [
+      "Interviewer speech is zero-disfluency throughout — every utterance is copy-edited prose; a real Bar Raiser breathing into a phone would have at least a few '呃' / '就是那个' / 'OK 我想想' micro-hesitations between the accusatory clips.",
+      "字节 signature vocabulary (闭环 / 增量 / 影响面 / ownership / 数据驱动 / bias for action) is completely absent despite the 激进派 overlay — the persona reads as 'generic harsh interviewer with a 字节 name tag' rather than a specific 字节 human.",
+      "The Go-GC question pre-decomposes the answer into concurrent-vs-STW-vs-what-STW-does, narrowing the solution space; a harsher version would ask 'Go 的 GC 长什么样，走一遍' and force the candidate to propose the structure."
+    ],
+    "run_004": [
+      "Zero disfluencies across the entire interviewer channel — no 'hm', no 'uh', no mid-sentence reformulations. Real phone screens have at least 2–4 of these per round; this reads as written-then-spoken prose.",
+      "The coding prompt is delivered in one clean uninterrupted paragraph with all constraints front-loaded ('pseudo-syntax is fine, but be explicit about types. The API is get and put, both async. Writes go to cache and also persist to a storage backend. Multiple concurrent puts to the same key should serialize — last write wins by arrival order at the cache layer. No eviction needed. Type signature first, then implementation.'). Real interviewers leak constraints incrementally or answer follow-up clarifications instead of preempting them all.",
+      "The CRDT drill-down ladder is suspiciously uniform in step size — data model → HLC-vs-vector-clocks → anti-entropy → Merkle fan-out — four clean rungs with no sideways detour, no moment where the interviewer grabs onto something unexpected the candidate said (e.g., the 'documented that explicitly and told clients not to write the same key more than once per 10 milliseconds' line is an obvious human-interviewer bait that gets ignored)."
+    ],
+    "run_005": [
+      "Coding prompt is off-domain stock canon: a textbook 'per-customer token bucket rate limiter' for a founding-backend role at a GPU inference infra startup. A real Series-A CTO 30 minutes in would more plausibly fish a small problem from the actual JD surface (e.g., 'write the enqueue path that picks a worker pool given model_id and current queue depths'). The prompt is clean but reads as library-pulled relative to the rest of the interview.",
+      "'I want to see how you think about correctness' is a small meta-evaluator aside — it narrates the rubric out loud instead of letting the question stand. Real humans sometimes do this, but here it's the one visible crack in the founder-voice persona.",
+      "Zero spoken disfluencies or mid-utterance backchannels from the interviewer. Sentences are short and natural, but every one is grammatically clean — no 'uh', no 'right, right', no half-started questions the candidate has to finish. A phone screen at minute 25 usually has at least one."
+    ],
+    "run_006": [
+      "Scaffolded false-sharing probe leaks the mechanism: '两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用' embeds a mini-explanation into the question (D6/P6).",
+      "Yes/no equivalence framing in the spinlock/atomic probe: '…和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？' telegraphs the expected 'yes' and the intended comparison axis (P6).",
+      "The final R3 utterance bundles JD recitation ('性能基线 和架构红线都有明确要求，往社区提 patchset') with 3 probes in one turn — slightly written-prose register and covers too much ground for a single spoken question (P5)."
+    ],
+    "run_007": [
+      "Yes/no Socratic leak on React rendering: 'does React.memo protect that child from re-rendering?' narrows the answer space to a binary the candidate only has to confirm, rather than an open 'how does that interact with a context update?'",
+      "Telegraphed dep-array probe: 'What happens if the consumer passes an inline function, not memoized?' flags referential identity as the concern in the question itself, converting an open debugging prompt into near-multiple-choice.",
+      "Mild grader/teacher affirmation after correct answers — 'Right, that's the right pattern.' and 'unobserve while loading is actually what we do' — reveal the answer key and let the candidate know when they've scored rather than preserving ambiguity a real hiring bar would keep."
+    ],
+    "run_008": [
+      "Monotonic escalation ladder within each round — probes only ever drill deeper into the thread the candidate just opened, never sideways or backwards. Real interviewers snap back to an earlier resume claim or chase a tangent at least once per 20 minutes; this interviewer never does.",
+      "Leading premise in the dedup-failover question ('the new leader doesn't have that table') — telegraphs the intended gap and forces the candidate to correct a false assumption rather than answer an open probe.",
+      "Zero interviewer color outside of pure technical probing — no aside, no brief human moment, no opinion leaked, no callback to anything personal. Persona is 'Staff Architect, Google-flavored' in the abstract, but the voice could belong to any serious-infra staff engineer at five companies; nothing distinctly Google (no 'readability', no design-doc allusion, no Socratic-to-pedagogy micro-flip)."
+    ],
+    "run_009": [
+      "Category-telegraph on the p99 follow-up: 'Anything on the infrastructure side — outside the JVM entirely?' names the missing bucket for the candidate instead of leaving the probe neutral ('anything else on that list?'). This converts a diagnostic signal into a guided fill-in-the-blank.",
+      "The virtual-thread question pre-seeds the scenario with 'a synchronized block — say around your retry counter update', which narrows the candidate straight at the pinning/monitor answer before they've had to propose anything. A cleaner framing would have stopped at 'replaced your executor with a virtual-thread executor — walk me through what changes on the dispatch path'.",
+      "'You're in the right area — finish the thought' during the race-condition pause edges over from calibration into mild confirm-rescue. A more neutral 'Take your time.' alone would have preserved the signal (did the candidate find the advisory lock themselves, or because they were told they were close?)."
+    ],
+    "run_010": [
+      "P6 — one clear leading question in round 4 telegraphs the intended answer: '你会不会把最热的房间元数据做成进程内本地缓存，完全绕开 Redis 这一跳？什么条件下这样做是对的，什么条件下会出问题？' — a real bar raiser would ask '这条读路径的瓶颈你怎么打？' and let the candidate propose local cache (or not).",
+      "P8 — 字节 keyword pool is carried by the candidate, not the interviewer. 闭环/增量/影响面/数据驱动 only appear in candidate turns; the interviewer lands only 'ownership'. A real 字节 bar raiser would mirror and weaponize these words back at the candidate (e.g. '你说闭环——闭环里谁负责 rollback？', '影响面你怎么量化？').",
+      "P5/P7 — zero genuine disfluencies and a flat 2-3 follow-up-per-round cadence. Every interviewer sentence is tidy and grammatical; there are no real 呃/啊/那个 fillers, no false starts, no overlapping-speech artifacts. Combined with the uniform follow-up count, the pacing reads as 'LLM emulating speech' rather than lived phone-screen speech."
+    ],
+    "run_011": [
+      "Structural stage-direction headers leak the simulator: '[round 1 — warmup]', '[round 2 — resume drill-down 棱镜多角度]', '[round 3 — hard design: ...]', '[closing]' — a real transcript would not be self-annotated with what the round is *about* (especially '棱镜多角度', which names the technique being deployed).",
+      "阿里 keyword pool coverage is incomplete: signature phrases '拿结果', '体感', '全局视角', '想明白' never appear in interviewer utterances, and no explicit 价值观/新六脉 framing. The 业务价值 probe ('从业务价值来说给公司带来了什么? 你有没有做过这个归因?') is good but one-shot — it doesn't recur as the 阿里 interviewer culturally would.",
+      "Zero disfluencies or backchannels anywhere (no 啊, 呃, mid-sentence hesitation). Every interviewer turn is clean prose-length sentences — real Chinese tech interviewers produce more 'um 那个' and sentence restarts, especially mid-probe."
+    ]
+  }
+}

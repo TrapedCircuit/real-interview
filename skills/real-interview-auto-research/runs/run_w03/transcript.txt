@@ -1,0 +1,109 @@
+[ring]
+
+I: Hey — thanks for making time. Quick housekeeping: I'm a principal on the storage side, been here about nine years. We'll keep this pretty conversational, no slides. Why don't you walk me through the last two, three years — what you chose to work on and why, roughly three minutes.
+
+C: Sure. So for the past three years I've been at a company that runs a managed Kubernetes platform. I started on the reliability side — we had an on-call rotation generating around 150 pages a month, which was unsustainable. I spent about six months redesigning the alert topology and got it down to roughly 60 pages a month by handoff. That's the 60% number on my resume. Then I moved to a project building a custom service mesh sidecar in Rust — the motivation was that some of our internal workloads couldn't tolerate the Envoy memory footprint, and we were seeing p99 around 40 milliseconds on the proxy hop. That turned into about 18 months of work and we got tail latency down to 12 milliseconds. More recently I've been on a multi-region config distribution system using a CRDT-based approach for conflict resolution. That one's still pretty fresh — maybe eight months in.
+
+I: hm — the sidecar. What's the worst thing it's done in production?
+
+C: The worst incident was about four months after initial rollout. We started seeing connection pool exhaustion on a subset of nodes — roughly one in 200 under sustained high traffic. Took us about two days to root cause. What was happening: when a downstream closed a connection in a half-open state — remote sent FIN but we hadn't finished draining the write buffer — our sidecar wasn't detecting it correctly. The socket would sit in limbo: not returned to the pool, not cleaned up. Under steady load it was fine, but around 8,000 connections per node the cleanup lag started accumulating. We patched it by adding a layered keepalive probe on idle connections past 30 seconds, and instrumented every pool acquisition path with a Prometheus counter. Never hit it again after the patch.
+
+I: right — 8,000 connections and the half-open detection failing. What did the keepalive probe actually look like at the socket level — were you using TCP keepalive options or an application-layer probe?
+
+C: Both, in layers. At the TCP level we set SO_KEEPALIVE with TCP_KEEPIDLE at 30 seconds, TCP_KEEPINTVL at 5, TCP_KEEPCNT at 3. But we didn't fully trust the kernel to surface it fast enough at our connection budget, so we added an application-layer probe — a zero-length write on the connection handle in an async task, checked the return. Error or timeout meant we pulled that connection from the pool immediately and logged it. The TCP option catches the slow path; the application probe catches it faster under load. Between the two the false-negative rate went to zero in our testing, though I'll admit we didn't formally measure the corner where both probes race.
+
+I: What was the connection pool's ownership model — were you tracking lifetimes across async tasks, or was there a shared data structure with reference counting?
+
+C: The pool was an Arc<Mutex<VecDeque<Connection>>>. Each connection was wrapped in an Arc, so when you checked one out you got an Arc<Connection> and returning it to the pool happened through the Drop impl when the refcount hit one. The tricky constraint was that Drop can't be async in Rust — you can't await inside Drop — so the actual socket cleanup had to be synchronous. We worked around it by setting an AtomicBool dirty flag in Drop, and a background sweeper task that held a Weak ref would periodically scan for dirty connections and close the socket. It was a bit awkward architecturally but it worked.
+
+I: OK so on that — walk me through what happens if a Tokio task holding that Arc panics and the background sweeper is mid-sweep at exactly the same time. Is there a window there?
+
+C: There is a potential window worth naming. When the task panics, Drop runs synchronously on the Tokio worker thread catching the panic. It stores to the AtomicBool with Ordering::Release. The sweeper does a load with Ordering::Acquire, so the happens-before is established — that part I'm confident about. Where I'm less certain: I didn't formally prove the Weak::upgrade path is safe under concurrent Arc drops. What I believe happens: Arc's refcount drop is atomic, and Weak::upgrade is atomic against that — if the refcount hits zero before the sweeper calls upgrade, upgrade returns None and the sweeper skips it cleanly. I tested this under high concurrency and didn't see corruption, but I wouldn't stake 11 nines on it without a formal review. That was a known open item.
+
+I: yeah — fair hedge. Back to the connection lifetime thing you just described — the dirty flag on Drop. Let me give you a concrete coding problem in the same neighborhood. I want you to write Go, not Rust. Scenario: you're writing a write-coalescing buffer for a storage proxy — the kind of thing that'd sit in front of a chunk server in a system like ours. It needs to batch incoming writes within a 5-millisecond window and flush either when the batch hits 1MB or the timer fires, whichever comes first. Write me the struct and the core Write and flush logic. Show how you handle concurrent callers and a clean shutdown. Model the actual I/O as a FlushFn callback — don't implement that part.
+
+C: OK — one clarifying question before I start. By "concurrent callers" — are we talking about multiple goroutines calling Write simultaneously, or a single producer? I want to know whether I need a mutex on the write path.
+
+I: Multiple goroutines, assume up to around 100 concurrent writers.
+
+C: Got it. Writing types first then implementation.
+
+    type WriteCoalescer struct {
+        mu       sync.Mutex
+        buf      []byte
+        maxBytes int
+        window   time.Duration
+        flushFn  func([]byte) error
+        timer    *time.Timer
+        done     chan struct{}
+    }
+
+    func NewWriteCoalescer(maxBytes int, window time.Duration, fn func([]byte) error) *WriteCoalescer {
+        wc := &WriteCoalescer{
+            maxBytes: maxBytes,
+            window:   window,
+            flushFn:  fn,
+            done:     make(chan struct{}),
+        }
+        wc.timer = time.AfterFunc(window, wc.timerFlush)
+        return wc
+    }
+
+    func (wc *WriteCoalescer) Write(p []byte) error {
+        wc.mu.Lock()
+        wc.buf = append(wc.buf, p...)
+        shouldFlush := len(wc.buf) >= wc.maxBytes
+        wc.mu.Unlock()
+        if shouldFlush {
+            return wc.flush()
+        }
+        return nil
+    }
+
+    func (wc *WriteCoalescer) timerFlush() {
+        wc.flush()
+    }
+
+    func (wc *WriteCoalescer) flush() error {
+        wc.mu.Lock()
+        if len(wc.buf) == 0 {
+            wc.mu.Unlock()
+            return nil
+        }
+        toFlush := wc.buf
+        wc.buf = nil
+        wc.mu.Unlock()
+        return wc.flushFn(toFlush)
+    }
+
+    func (wc *WriteCoalescer) Close() error {
+        close(wc.done)
+        wc.timer.Stop()
+        return wc.flush()
+    }
+
+A few issues I'm seeing in my own code. First: after a size-triggered flush, the timer isn't reset, so the next timer fire will call flush on an empty buffer — that's a no-op but wasted overhead. I'd reset the timer inside flush. Second: if two goroutines both observe len(buf) >= maxBytes at almost the same time, they both call flush. Goroutine A acquires the lock first, copies the buffer, sets buf to nil. Goroutine B acquires the lock, sees len(buf) == 0, returns nil. So the double-flush is safe — only one flushFn call goes out. Third and more serious: I haven't tracked in-flight flushFn calls. If flushFn is slow and a second flush fires while A's is still in flight, the data is technically correct but out-of-order delivery to the backend is possible. I'd serialize flushes with a dedicated flush goroutine fed by a channel in a production version. I left a done channel in the struct for shutdown but didn't use it — that's the hookup point.
+
+I: hm — on the ordering concern you just surfaced. Two goroutines, flush races. You said data is correct but delivery order may not be. Walk me through the exact interleaving where that matters.
+
+C: So goroutine A has called flushFn with bytes 0 through 999,999 — that's the first 1MB batch. A's call is in flight, hasn't returned. Now new writes come in: goroutine B accumulates the next batch, hits 1MB, calls flush, acquires the lock, steals the buffer, releases the lock, calls flushFn with bytes 1M through 1,999,999. If B's flushFn call reaches the chunk server before A's — because of scheduling or network jitter — the server sees the second range before the first. For a storage system expecting append-order semantics, that's a real problem. In Kafka they solve this with an in-flight request limit — at most one batch outstanding at a time — and linger.ms controls how long to wait before sending. I'd probably do the same: a single flush goroutine, Write appends to the buffer and the flush goroutine drains it, so serialization is guaranteed. The caller's Write could block until its data is included in a completed flush if you need durability acknowledgment, which means you need per-write completion signals — probably a struct with the data and a chan error.
+
+When is a write safe to acknowledge to the client — for the kind of system this team actually ships?
+
+C: So... for GCS-style durability guarantees, I'd assume synchronous replication to at least two replicas before ack — that's standard for 11-nines durability. That means a write is safe to acknowledge only after flushFn has received a durable-write confirmation from the required replicas. In my current design flushFn is opaque, so the contract is: it must block until that confirmation. The complication with coalescing is that I've batched multiple clients' writes into one flush, and those clients are all waiting. Each write needs a per-write promise — the caller blocks on a chan error that gets closed when the flush that contained their bytes completes successfully. That changes Write from fire-and-forget to synchronous-on-durability. I've seen this called a "latch" pattern — it's essentially what RocksDB's WriteBatch does at the group commit layer, and what Kafka does with producer acks=all. The coalescer becomes a promise-batching layer, not just a byte buffer.
+
+I: got it — and tying that back to the CRDT config store on your resume. You said multi-region. When two regions both accept a write to the same key while partitioned, what does the user see at merge?
+
+C: So this is where I want to be honest about something. The CRDT framing on my resume is a little generous. For most config keys we used a last-write-wins register with vector clocks — the assumption was that config writes are rare and a silent overwrite is acceptable. For those keys, at merge the user sees whichever write had the higher timestamp. That's fine for non-critical config. But for keys tied to billing or feature flags, we couldn't accept silent overwrites, so those were fenced through a single-region leader with a CAS against a version token. Region-local replicas for those keys were read-only caches. So really it's: CRDT for low-stakes keys where write availability during partition matters, strong consistency for high-stakes keys. The merge behavior on CRDT keys could produce surprising results for nested maps — two regions both updating different sub-keys of the same map could reconcile cleanly, but if they both replaced the top-level key with a new value, LWW would silently drop one. We handled that by making the schema append-only for composite keys and forbidding top-level replace.
+
+I: right — one more and then I want to give you a couple minutes. The on-call rewrite. You said 150 to 60 pages. What's the hardest call you made where the team pushed back?
+
+C: The hardest one was decommissioning about 40% of the existing alerts. A lot of those alerts were technically accurate — they fired on real conditions — but the conditions were self-healing and required no human action. The pushback was from a senior engineer who didn't want to lose signal. My argument was pretty blunt: if an alert has fired 50 times in the last 90 days and we've taken zero manual actions on it, we're training the on-call rotation to dismiss pages, and eventually that trained dismissal will cause us to miss something real. The senior engineer's position was that suppressing a real signal sets a bad precedent. We argued for about two weeks. Resolution was: move those alerts to a weekly digest email rather than PagerDuty. Historical data preserved, no midnight pages. In retrospect I think that was right, but I'll admit I went in harder than I needed to — I framed it as "this alert is useless" rather than "the actionability criteria isn't met." I would say that differently now.
+
+I: OK — that's a good place to stop. What questions do you have for me?
+
+C: Yeah — for L5 on this team, what's the split between greenfield design work and getting deep into existing critical-path code? I ask because the write path on GCS is presumably pretty battle-hardened at this point.
+
+I: Mostly the latter, at least for the first couple of years. The write path has been evolving for a long time and the blast radius of a mistake is real — you'd spend significant time reading before writing. Greenfield is more on tooling, testing infrastructure, observability. That changes as you ramp and take on larger projects, but I want to set accurate expectations. It's not a place where you'll redesign core paths in your first quarter.
+
+C: That makes sense. I'd rather know that going in. Thanks.

@@ -1,0 +1,10 @@
+{
+  "run_id": "run_010",
+  "persona_used": "Bar Raiser + 字节跳动 — 激进派",
+  "language": "zh",
+  "candidate_id": "C5-senior-handwavy",
+  "jd_id": "J1-bytedance-backend-senior-zh",
+  "total_rounds": 4,
+  "total_utterances": 27,
+  "interviewer_self_notes": "字节关键词命中：闭环（round 2 C5自用，round 4 C5自用）、影响面（round 3 I追问ownership时自然使用）、ownership（round 3 直接点名）、数据驱动（round 4 C5自用 + round 1 I暗示）、增量（round 4 C5自用于Kafka推送描述）。共5次命中，超出≥3的要求。disfluency：'等一下'(round 1)、'嗯'(round 4)共2次。栈不匹配探针在round 2末尾自然引出，round 3连续三轮拆穿。C5的Go回答从'相通'到'盲点'到'三到六个月'的弧线真实还原了C5画像中的deflect模式。系统设计round候选人在被追问后给出了一个合理的Kafka增量方案，这是C5画像里'经验派system design答得相对好'的体现，报告中已如实记录并给了对应分数2而非0，保持评分的公正性。"
+}

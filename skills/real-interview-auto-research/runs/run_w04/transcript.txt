@@ -1,0 +1,106 @@
+Interviewer: Hey, thanks for jumping on — I'll keep this pretty casual. Walk me through what you've been actually building over the last year or so. Don't worry about the full career arc, just what you were hands-on with.
+
+Candidate: Yeah, sure. So I'm about a year and a half into my current role — it's a mid-size SaaS company, mostly backend Python. The two things I'm probably most proud of are the billing reconciliation job I built — that runs nightly and catches discrepancies we were missing before — and a migration from Flask to FastAPI that got us roughly 30% off our p95 latency. I also implemented OAuth2 token refresh for our API, kind of went deep on RFC 6749 for that one.
+
+---
+
+Interviewer: Got it. The billing job — you said "built from scratch." Was there actually nothing there before, or was there something you replaced?
+
+Candidate: There was something before it, but honestly it was just an ad-hoc script that ran manually and people would forget to run. I redesigned it as a proper cron job with alerting, and built out all the logic to catch the edge cases. I wrote most of the code and owned the design. My manager reviewed it but the architecture decisions were mine.
+
+---
+
+Interviewer: You said 12 edge cases per month — where does that number come from?
+
+Candidate: So I built a discrepancy log table in Postgres — every time the job finds a mismatch, it writes a row with the category, like amount mismatch or missing invoice or duplicate charge, and the transaction ID. I hooked up a Metabase dashboard on top of it and it's been averaging around 12 per month over the last six months. I think that's accurate — I'd want to double-check if you need the exact figure, but that's the ballpark.
+
+---
+
+Interviewer: Back to that discrepancy log — if your transaction volume went 50x overnight, what's the first thing in that job that breaks?
+
+Candidate: Hm, yeah, I haven't actually stress-tested it so I'm reasoning here. My guess is the bottleneck is the full-table join I do at reconciliation time — I'm joining a few tables and right now it runs in maybe 30 seconds, which is fine. At 50x that's probably going to be much worse. I'd need to partition by date and I'm honestly not sure my current indexes are right for that — I have indexes on invoice_id and created_at but I don't know exactly how Postgres would plan the query at that scale. I'd want to pull EXPLAIN ANALYZE output and go from there. I can reason about it but I haven't hit that wall yet.
+
+---
+
+Interviewer: Let me ask this a bit differently — the role here is inference routing, not billing, but the problem of reconciling state across async operations doesn't disappear, it just looks different. When you think about tracking request state across GPU replicas where things can time out or fail mid-flight, what does the mental model from your billing job give you?
+
+Candidate: OK, thinking out loud — in the billing job the hard part was having a single source of truth for what happened to each transaction. I think in inference routing it's similar — you'd want a durable record of each request's lifecycle, like dispatched, acknowledged, completed, failed. My instinct would be something like a state machine per request keyed off a request ID, backed by Redis or Postgres, with idempotency keys so you don't double-count a request that retries. That said, I've never actually built anything with GPU scheduling, so I'm reasoning by analogy. I'd expect there are timing constraints and batching concerns I'm not seeing.
+
+---
+
+Interviewer: The OAuth token rotation — you said RFC 6749. Walk me through what actually happens on your server when a client sends a refresh token: what state changes, what goes back in the response.
+
+Candidate: So first we validate the refresh token — check it's in our token store and not in the revocation table. If it's valid, we issue a new access token and a new refresh token, mark the old refresh token as used in the database, and return both new tokens to the client. The old one is now invalid. The idea is that if an old token gets intercepted, an attacker can't replay it. Revocation is just a Postgres table we check on every refresh request.
+
+---
+
+Interviewer: hm — say a refresh token gets compromised and an attacker uses it a split second before the legitimate client does. You rotate it. What does the legitimate client experience the next time it tries to refresh?
+
+Candidate: Right, so the legitimate client sends their token and we see it's already been rotated — it's in the used table. They get a 401. In my implementation I actually log a potential reuse event when that happens, and it fires an alert. What we don't do — and I realized this while we're talking — is we don't auto-revoke the entire session when reuse is detected. I think RFC 6749 actually recommends you revoke the whole token family at that point, because you can't tell which party is the attacker. We didn't implement that. I'd have to verify the exact recommendation in the spec but I'm pretty sure that's the right behavior and we're missing it.
+
+---
+
+Interviewer: OK, I want to give you a quick coding thing. Here's the scenario: you have a stream of inference request events, each is a dict with request_id, status — one of dispatched, completed, failed — and a timestamp. Events can arrive out of order and there can be duplicates. Write a Python class RequestTracker that processes a stream of these and for any request_id can return the latest status. Write it out here.
+
+Candidate: Let me think through the edge cases before I write — out of order means I might get a completed event before a dispatched one, so I can't just take the last event I received, I need to track by timestamp. Duplicates I handle naturally if I just keep the record with the highest timestamp. OK here's a basic version:
+
+class RequestTracker:
+    def __init__(self):
+        self._latest = {}
+
+    def process(self, event):
+        rid = event['request_id']
+        ts = event['timestamp']
+        if rid not in self._latest or ts > self._latest[rid]['timestamp']:
+            self._latest[rid] = {'status': event['status'], 'timestamp': ts}
+
+    def get_status(self, request_id):
+        entry = self._latest.get(request_id)
+        return entry['status'] if entry else None
+
+One thing I'm not handling — if this has concurrent writers, that dict isn't safe. Should I add thread safety?
+
+---
+
+Interviewer: yeah — go ahead and add it. And tell me: what happens in your current implementation if two events for the same request arrive at the exact same timestamp but with different statuses?
+
+Candidate: Right, adding the lock —
+
+import threading
+
+class RequestTracker:
+    def __init__(self):
+        self._latest = {}
+        self._lock = threading.Lock()
+
+    def process(self, event):
+        rid = event['request_id']
+        ts = event['timestamp']
+        with self._lock:
+            if rid not in self._latest or ts > self._latest[rid]['timestamp']:
+                self._latest[rid] = {'status': event['status'], 'timestamp': ts}
+
+    def get_status(self, request_id):
+        with self._lock:
+            entry = self._latest.get(request_id)
+            return entry['status'] if entry else None
+
+On the tie — same timestamp, different statuses — my code doesn't define which one wins. Whichever thread acquires the lock second gets written because the condition is strictly greater than, so the first writer wins actually. But that's kind of arbitrary. I think the right fix is either a monotonic version counter per event, or a defined status priority like completed beats failed beats dispatched. I'd probably go with priority order for this domain — it's semantically cleaner.
+
+---
+
+Interviewer: Right. Back to the routing layer you sketched earlier — say this tracker is running in a service handling 10k requests per minute, and the single lock is becoming the bottleneck. What's your move?
+
+Candidate: Hm, so the problem is contention on one global lock. My first instinct is to shard the dict — hash the request_id to one of N buckets, each bucket gets its own lock. Requests with different IDs don't contend at all. Something like 64 or 256 buckets, you'd tune based on the contention profile. That should help a lot for the write path. If that's still not enough, I'd think about pushing this state out of process to Redis with atomic compare-and-set operations, which would also help if you ever need multiple instances of this service. I'll be honest, I haven't done sharded locking at scale in production, I'm reasoning from first principles. I don't know where the actual tipping point would be for 10k per minute without benchmarking it.
+
+---
+
+Interviewer: got it. One last thing — tell me about a real time something you shipped caused a problem. What broke, what was your specific role in it.
+
+Candidate: Yeah. About two months after I launched the billing job, I added a new edge case check. I was checking a field that could be null in the database and I didn't handle it — Python raised an AttributeError and the whole job silently failed. Nobody noticed for three days. My fault completely — I'd set up alerting on the job's output, not on job completion itself, so no alert fired. Three days of discrepancies piled up and I had to spend half a day doing manual reconciliation. After that I added both a heartbeat check and an explicit completion log, and I added null guards to that code path. The thing I'd do differently is the monitoring-first approach — instrument the job health before you instrument the output.
+
+---
+
+Interviewer: OK, I want to be straight with you — you clearly owned what you've shipped, and saying I don't know when you don't know is genuinely rare. But this role is Rust, Kubernetes, GPU scheduling. You're coming from Python and a billing cron job. Make your case for why you'd close that faster than someone who already has the stack.
+
+Candidate: That's fair, and I appreciate you being direct about it. My case is — the things that took me longest weren't language syntax, it was the operational stuff, the what-actually-breaks-in-production understanding, the discipline around testing and monitoring. I have that foundation now, even if it's small scale. I've been learning Rust on the side for about two months — I built a TCP echo server, worked through Rustlings. I'm not pretending I'm production-ready in Rust, I'm not. But I think the billing job and the OAuth work show I can own something fully, not just close tickets. Whether that closes the gap enough for a founding engineer seat, I genuinely don't know — that's a real question and I think you're right to raise it.

@@ -1,0 +1,105 @@
+Ryan: Hey Lin, thanks for making time this afternoon. I'm Ryan, I'm a tech lead on the Reels Web team. We've got roughly twenty minutes so I'm going to try to move us through a few different areas. Hm, let's just start — can you walk me through the last couple years of your career? What you chose to work on, why. Three minutes, high level, just take it away.
+
+Lin: Yeah, totally. So — I've been at my current company for about two and a half years, it's consumer startup, we do kind of e-commerce adjacent stuff. I joined as a fullstack engineer and grew into the person who basically owned the frontend side of things. So the biggest thing I did was lead the rewrite of our checkout flow — we crushed it on that one, we saw like fifteen percent lift in conversion after we ship it. And then I also built internal admin dashboard from scratch, that was Next.js with tRPC on the backend, and it really unblock our ops team because before they were doing everything through SQL queries. And I kind of fell into doing DevOps stuff too — CI/CD pipeline, Grafana dashboards. Before that I did a year at smaller company doing React and Node. So yeah, pretty broad across the stack.
+
+Ryan: OK so the checkout flow — that's the one I want to dig into. You said you "led" the rewrite. Just help me understand what that actually looked like. What was the system before, what changed, and what problem were you actually solving?
+
+Lin: Yeah so the checkout flow was honestly mess. It was built really early when the company was like ten people — vanilla JavaScript, lots of global state, very tightly coupled. So two problems: first, really hard to add new payment methods without breaking something. Second, UX was bad — too many steps, high drop-off. So we decided to do full rewrite in React, split checkout into discrete steps — shipping, payment, review — each step is its own component. We used Redux for state, integrated with Stripe and couple alternative payment methods. And yeah — conversion went up fifteen percent after we shipped.
+
+Ryan: Hm OK — so that fifteen percent. I want to understand it a bit better. What's the denominator — like, users who started checkout, or page visits? And — wait, also — was that purely from the technical rewrite, or was there UX and product work happening at the same time?
+
+Lin: Good question. So denominator was users who started checkout and then actually completed purchase — completion rate within funnel. And honestly... yeah, PM and design drove a lot of it too. We collapsed from six steps to three, and that was their idea. The tech rewrite made it maintainable and faster to iterate, but the UX changes were probably bigger driver of the lift. I'd say maybe sixty-forty in favor of the UX work. I should be honest about that.
+
+Ryan: Yeah, I appreciate you saying that. So on the code side — which parts of the rewrite were commits you personally wrote versus your teammates?
+
+Lin: So I wrote the component architecture, the step-routing logic, the Redux state shape. Another engineer did the Stripe integration. A third person did some form validation. I wrote the tests for the full flow and I was primary reviewer on most of the PRs. So — architectural decisions were mine, and I'd say sixty to seventy percent of actual code.
+
+Ryan: Got it. And — hm, let me ask something sideways from the rewrite itself. In a checkout flow there are a lot of sequential async steps, right — validate payment, create order, update things downstream. Did you ever run into a situation where a user did something at a weird moment between those steps, like between the confirmation and the order creation, and something unexpected happened? Or two actions landing at same time?
+
+Lin: Oh yeah, definitely. The one I remember most — user would click "Place Order" and then immediately click it again before the response came back, and we'd end up creating two orders on the backend. We fixed on frontend by disabling the button after first click, and we added idempotency key on the API call so backend would reject duplicate. And there was another one — slow network, Stripe confirm call timed out, user saw error but the charge actually went through on Stripe's side. That was really bad one. We fixed it by checking order status before showing the error, and adding a reconciliation job on backend.
+
+Ryan: Hm, the double-submit one is pretty classic. OK — let me shift gears. The role is on Reels Web and the main domain is short-form video — think a vertical feed of video cards, each one autoplays when it's in view. I want to give you a small coding task. TypeScript, React. Here is the scenario: you're building a VideoCard component for a Reels-style feed. Each card has a video element. Requirement: the video should autoplay when at least fifty percent of the card is visible in the viewport, and pause when it drops below that. I'm not looking for pixel-perfect production code — I want to see the structure and the core logic. Write it right here, and just think out loud if that helps.
+
+Lin: OK, cool. So we need to know when video element is visible — I would use IntersectionObserver for that. So something like:
+
+```typescript
+import React, { useRef, useEffect } from 'react';
+
+interface VideoCardProps {
+  src: string;
+}
+
+const VideoCard: React.FC<VideoCardProps> = ({ src }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          video.play();
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.5 }
+    );
+
+    observer.observe(video);
+
+    return () => observer.disconnect();
+  }, []);
+
+  return <video ref={videoRef} src={src} muted loop playsInline />;
+};
+
+export default VideoCard;
+```
+
+So — IntersectionObserver with threshold 0.5, fires when at least fifty percent visible. Play or pause in callback. Cleanup in useEffect return. I think that's the core logic.
+
+Ryan: OK, so — the play call. `video.play()` returns a promise. Walk me through what happens in your code if user scrolls really fast — the card comes into view, observer fires, play gets called, promise is still pending, and then before it resolves the user has already scrolled past and observer fires again with the pause. What does your code do there?
+
+Lin: Oh right — so play() returns a promise, and if you call pause() while that promise is still in-flight... I think it throws, or at least can throw — like an AbortError. So what you should do is handle that, something like:
+
+```typescript
+if (entry.isIntersecting) {
+  video.play().catch(() => {});
+} else {
+  video.pause();
+}
+```
+
+But actually even that is not fully right — because if play is still in-flight and you call pause you still get the error. So you'd want to either track whether play is pending and defer the pause call, or catch the error and then immediately call pause after. The safest pattern is probably to save the play promise and await it before pausing.
+
+Ryan: Yeah, that's tracking in the right direction. Hm — let me ask you something else, different angle. Imagine twenty of these VideoCard components are alive in the feed simultaneously and the user is scrolling through pretty quickly. Observer callbacks are firing, play and pause calls are happening. If a user said — "hey, when I scroll fast I see stutter" — what's the first place you'd look?
+
+Lin: Hm. So — I think IntersectionObserver callbacks run as microtasks... or actually maybe macrotasks? I'm a bit fuzzy on exactly where they land in the event loop. I know they're batched and async. But for stutter — I would look first at whether the play and pause calls are causing layout work, because video element operations can be expensive and force style recalc. And I'd look at whether we're triggering React re-renders on scroll, because if each observer callback causes a setState that'd be a lot of re-renders. I would open Chrome DevTools performance tab, record a scroll session, and look at the flame graph to find what's taking time on main thread.
+
+Ryan: OK, DevTools is the right tool. Let me move to a higher-level question, it's related. In Reels Web the feed shows one video at a time on mobile web. As the user scrolls, the app needs to prefetch the next few videos before they get there — metadata and also the video bytes. If I asked you to sketch how you'd build that prefetching, and how you'd decide when to trigger loading the next item, how does that look?
+
+Lin: Yeah — so the basic idea is to maintain a window of, say, three to five videos around the current position that are loaded or pre-loading. I'd use IntersectionObserver again on a sentinel element — either a spacer below current video or maybe one or two items ahead. When sentinel becomes visible, trigger a fetch for next batch of metadata from server. For video bytes specifically — the video element has preload attribute, you can set it to "auto" or "metadata" to tell browser to start buffering. Or you could create hidden video element and set the src to kick off download. I'd probably prefetch metadata for the next three always, but only start loading video bytes for the immediate next video — because video bytes are expensive on mobile bandwidth. And I'd want to teardown videos that are far behind to not hold onto memory.
+
+Ryan: On that memory cleanup — if you skip that and just let videos accumulate, what's the failure mode? What does the user actually experience, and what do you see in tooling?
+
+Lin: So keeping a lot of video elements with buffered data — that's potentially hundreds of megabytes on mobile. The tab memory footprint just keeps growing. On lower-end devices or iOS Safari where tabs have tighter memory limits you'd see the tab slow down, and worst case it crashes — you get the sad-tab. In DevTools memory panel you'd see heap size or the overall memory just keep going up and not releasing. So the fix is when a card is like five positions behind current, set its src to empty string or remove the element to let GC collect the buffers.
+
+Ryan: Hm. Actually, quick question — the JD mentions Relay. The data fetching layer for Reels Web is Relay. Do you have any experience with it?
+
+Lin: Honestly, not really in production. I've used GraphQL — Apollo Client, writing queries and mutations, schema design — but Relay specifically I haven't shipped anything with. I've read about it, I know it's stricter about fragments and colocation of data requirements with components, and there's that concept of Relay compiler doing compile-time validation. But I'd be learning it on the job.
+
+Ryan: OK, that's fair. Last area — quick behavioral question. On the checkout rewrite or the admin dashboard, tell me about a time when you and another engineer genuinely disagreed on a technical approach. What was the disagreement, how did you handle it?
+
+Lin: Yeah — on the checkout rewrite there was a disagreement about state management. I wanted Redux because I knew it and it's predictable. My teammate thought we should use React Context with useReducer because Redux was overkill for checkout's footprint. We went back and forth. I did a small proof of concept with both and made the case that Redux gives us devtools and time-travel debugging, which matters for e-commerce where you need to reproduce bugs in checkout exactly. We went with Redux. But — looking back, my teammate was probably right. The app never grew to a scale where that Redux overhead paid off. We were maintaining extra boilerplate for nothing. I pattern-matched from a previous larger app and applied it where it didn't fit.
+
+Ryan: And — hm — when you realized in retrospect your teammate's call was better, did that shift anything about how you approach those discussions going forward?
+
+Lin: Yeah. I try to ask "what is actual scope of this?" before defaulting to heavier solution. I had a bias toward Redux from bigger previous codebase, and I kind of applied it without checking if the footprint here justified it. Now I try to scope what we're actually building first before reaching for the tool I know.
+
+Ryan: OK, good. I appreciate you being candid about that. Hm — we're pretty much at time. Is there anything you wish I'd asked that would've shown more of what you bring to this kind of role?
+
+Lin: Yeah, maybe — the performance work side. I did some work on the checkout page load, code splitting, reducing bundle size. I think that translates somewhat to what Reels Web cares about on web vitals. I didn't really get to show that. And I'm curious — what does success look like for a senior engineer on Reels Web in first six months?
+
+Ryan: I'll save that for if we move forward. Thanks a lot for the time today, Lin, I appreciate it.

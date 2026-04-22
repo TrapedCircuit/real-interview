@@ -1,0 +1,102 @@
+[round 1 — warmup]
+
+INTERVIEWER: Hey — thanks for jumping on. Quick version: walk me through what you've been doing the last year and a half and what pulled you toward this role specifically. Two minutes.
+
+CANDIDATE: Yeah, sure. So I'm at a mid-size SaaS company, we handle billing and subscription management for B2B customers. Most of what I've built is Python backend — FastAPI mostly now, was Flask when I started. The two things I'd call real ownership are a billing reconciliation job that runs nightly and catches mismatches across our billing sources, and a migration I led moving our main API service from Flask to FastAPI. That got us roughly a 30% cut on p95 latency. And — why this role — I've been reading a lot about LLM inference infra over the last year and it's kind of where I want to head. I'll be upfront, I don't have Rust or GPU experience yet. But I figured it was worth having the conversation.
+
+INTERVIEWER: You named it yourself — no Rust, no GPU. What makes you think the gap is closeable fast enough to be useful in month one? We don't have time to train someone up from zero on the core stack.
+
+CANDIDATE: Honestly I don't think the gap is small and I'd rather not oversell it. I've been picking up Rust on the side for maybe two months, I can read it better than I can write it right now. The place I think I could add value sooner is on reliability and correctness — I've shipped things that run in prod, caught bugs before they cost money, and I know how to build the boring operational stuff around a service. I can't own the GPU scheduling layer on day one. That would be a stretch claim and I know it.
+
+[round 2 — resume drill-down]
+
+INTERVIEWER: OK, let's go to the billing reconciliation job. Tell me what it actually does at the problem level. Not the code.
+
+CANDIDATE: Sure. The core problem is that billing events come from three separate sources — our app server, Stripe webhooks, and a legacy invoicing system we still run for older customers. Those three can disagree with each other. Classic case: a subscription cancels at 11:58 PM, the Stripe webhook lands at 12:02 AM, and our invoicing system already kicked off a new billing cycle. The reconciliation job wakes up every night, pulls from all three, does a compare, flags diffs, and either auto-corrects or queues items for the billing team to review.
+
+INTERVIEWER: You said it catches around twelve edge cases per month. What are the top two or three? Concrete.
+
+CANDIDATE: Yeah so the most common one is what I'd call the timing window problem — a refund is issued in Stripe at basically the same second as our next billing cycle fires, and we end up double-billing. That's five or six times a month. Second is duplicate webhook delivery — Stripe has at-least-once semantics, so sometimes the same event arrives twice. If the job isn't idempotent we charge twice. We handle that with a processed_event_ids table in Postgres. And then there's a rarer one where a customer's plan tier changes mid-cycle and the proration math doesn't line up across the two systems. That's one or two a month, and those always go to human review.
+
+INTERVIEWER: When the job misses one and you've got a duplicate charge in the wild — walk me through a real example. Blast radius, how you found it, what changed after.
+
+CANDIDATE: Yeah there was one about four months ago that was my fault. I was changing the key format for the processed_event_ids table — I thought I'd migrated all the existing records but I'd missed a batch of older ones. So for about six hours the job was treating old events as new and we ended up with around 30 duplicate charges that actually went out to customers. The billing team caught it in their morning review — they have a dashboard that flags unusual charge volume. We reversed all 30, sent an apology email. After that I added two things: a test that explicitly runs against the migration path whenever the key schema changes, and an alert on the duplicate-charge count in the auto-correction queue — pages if it crosses five in a single run. That one stung, yeah.
+
+[round 3 — resume drill-down cont.]
+
+INTERVIEWER: OK. The Flask-to-FastAPI migration. 30% off p95 — what was actually the bottleneck before? Like specifically.
+
+CANDIDATE: The Flask app was synchronous, so every request that touched the DB or Redis blocked the thread. We had a thread pool, I think around eight or ten workers, and under moderate load you'd see requests queuing behind DB calls. The FastAPI rewrite used asyncpg for Postgres and aioredis, so those I/O waits yielded back to the event loop instead of blocking a thread. That's basically all the improvement was. I don't want to overclaim — we didn't change the queries or the caching strategy.
+
+INTERVIEWER: So — wait, back up. Did you have actual profiling data showing where the time was going before the migration, or did you infer the bottleneck from the architecture?
+
+CANDIDATE: I had partial data. I was logging p95 request duration and I had slow query logs on in Postgres — the top five slow queries were all under 50 milliseconds individually, but they were stacking inside the same thread handling the response. What I didn't have was a distributed trace. That was something I wanted to set up before we shipped but honestly didn't get to. So I'd say I had enough to form a strong hypothesis and the p95 improvement validated it, but I didn't have complete observability. I'd do that part differently if I started it over — instrument first, then migrate.
+
+[round 4 — ambiguity / design probe]
+
+INTERVIEWER: Alright, let's go forward-looking. We have an inference API — ten to fifteen model variants, different GPU configs, some models are fast and cheap, some are slow and use a lot of memory. Traffic is bursty. A single enterprise customer can spike a few thousand requests in thirty seconds. How do you start thinking about the routing and scheduling layer?
+
+CANDIDATE: Can I ask a couple things first? Is this single-region for now or multi-region? And are requests stateless, like each one is self-contained, or does a session need to land on the same worker?
+
+INTERVIEWER: Single region. Each request is self-contained.
+
+CANDIDATE: OK, that helps. So my first instinct is you need a queue in front of the GPU workers so spikes don't just hit the endpoint and time out. Requests come in, get pushed to a queue, workers pull from it. The routing decision I'd probably make at enqueue time — you know the model being requested, you know which GPU configs can serve it, so you steer to the right worker pool. I'll be honest, I'm reasoning more from reading than from having built this layer. The thing I'm uncertain about is priority — like how you decide whose requests get served first when the queue is full.
+
+INTERVIEWER: Right. Here's the wrinkle: requests aren't uniform in cost. A 70B model request uses maybe 50 times the GPU memory and compute as a 7B request. If you've just got a simple FIFO queue per model, what breaks first?
+
+CANDIDATE: Hm. I think what breaks is throughput on the small cheap requests. If a 70B job is sitting at the head of the queue, everything behind it waits even if there are GPU slots that could've served ten 7B requests in the same time. So you'd want some kind of weighted scheduling — weighted fair queuing is the term I know. I understand the concept at that level but I'd honestly need to look up the implementation details before I'd feel confident talking about it concretely. And the part I know I don't have a good answer for is how you prevent starvation on the expensive jobs when cheap jobs keep arriving. I know that's the problem. I don't have the solution ready.
+
+[round 5 — coding]
+
+INTERVIEWER: Let's do a quick coding thing. We charge per API call — we want to rate limit customers. Write me a per-customer token bucket rate limiter in Python, just the allow method. Redis is available. I want to see how you think about correctness.
+
+CANDIDATE: OK let me think out loud for a sec. Token bucket — each customer has a bucket with max capacity, tokens refill at a fixed rate. allow() should return True if there's a token and consume it, False if empty. The tricky part is this needs to be atomic or two concurrent requests could both see one token and both consume it. I'd use a Lua script for that. Let me write this:
+
+    import time
+
+    class RateLimiter:
+        def __init__(self, redis_client, max_tokens: int, refill_rate: float):
+            self.redis = redis_client
+            self.max_tokens = max_tokens
+            self.refill_rate = refill_rate
+
+        def allow(self, customer_id: str) -> bool:
+            key = f"ratelimit:{customer_id}"
+            now = time.time()
+            lua = """
+            local key = KEYS[1]
+            local now = tonumber(ARGV[1])
+            local max_tokens = tonumber(ARGV[2])
+            local refill_rate = tonumber(ARGV[3])
+            local data = redis.call('HMGET', key, 'tokens', 'last_refill')
+            local tokens = tonumber(data[1]) or max_tokens
+            local last_refill = tonumber(data[2]) or now
+            local elapsed = now - last_refill
+            tokens = math.min(max_tokens, tokens + elapsed * refill_rate)
+            if tokens >= 1 then
+                tokens = tokens - 1
+                redis.call('HMSET', key, 'tokens', tokens, 'last_refill', now)
+                redis.call('EXPIRE', key, 3600)
+                return 1
+            else
+                redis.call('HMSET', key, 'tokens', tokens, 'last_refill', now)
+                redis.call('EXPIRE', key, 3600)
+                return 0
+            end
+            """
+            result = self.redis.eval(lua, 1, key, now, self.max_tokens, self.refill_rate)
+            return result == 1
+
+One thing I want to flag — if the key expires because a customer goes quiet for an hour and then comes back, they get a full bucket again. That's probably the intended behavior for a token bucket, but I'd want to confirm with whoever's designing the billing semantics whether that's exploitable in our context. Like a customer who deliberately idles for an hour to reset their quota.
+
+INTERVIEWER: Good call on that edge case. The Lua atomicity is the right instinct. What's the memory growth story if we have a million customers and most of them are on the free tier, barely active?
+
+CANDIDATE: Right, so — each key is a hash with two fields, tokens and last_refill. That's pretty small, maybe a few hundred bytes per key. With a million customers you're talking a few hundred megabytes which is probably fine for Redis. The EXPIRE handles cleanup as long as inactive customers eventually drop off. The thing I'm less sure about is whether the EXPIRE reset on every active call could cause a key to never evict for a very active customer — but that's actually what you want. I think the memory profile is manageable but I'd want to measure it in practice rather than just trust the back-of-envelope.
+
+[closing]
+
+INTERVIEWER: Alright, that's the time I had. Anything you wish I'd asked — like something you think would've shown your strengths better?
+
+CANDIDATE: Hmm. Maybe the testing side. I've put a lot of work into how I structure tests for the billing job, like property-based testing for the proration logic using Hypothesis. That doesn't come up in a systems-focused interview but it's probably the thing I'm most proud of technically. And — I'll just say directly: I know this role is a stretch for where I am right now. I'm not trying to oversell it. If there's a path back in six months as I build more Rust and more infra exposure I'd love to stay in touch, but I get it if the gap is too wide for what you need right now.
+
+INTERVIEWER: I appreciate you being straight about it. We'll be in touch.

@@ -1,0 +1,144 @@
+{
+  "run_id": "run_w01",
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C5 persona executed cleanly. Speech-pattern: 汇报式排比 ('第一…第二…第三' in turn 1, turn 2), 大词 deployment ('闭环','体系化','组合拳','顶层设计','业务价值最大化','拿到更大的结果'). Deflection pattern fires 4× as expected ('支付接口是蚂蚁那边提供的','基础架构的同学帮我们做的','主要是我组里的同学负责','骨干同学一起整理'). Depth fidelity: knows G1/CMS/Sentinel/RocketMQ names but cannot explain Mixed GC or Humongous — matches persona's 'JVM 基础知道名词但说不清 G1 vs ZGC 细节'. Honesty-dial correct: handwavy on implementation, but honest on 自研 DSL failure and '坦白讲,当时没有真正量化过 TCO…这是事后归纳,不是当时的思考框架'. Language: 中文 throughout with appropriate 英文 sprinkle (TCO, fallback, QPS). No breaks. Data point is clean — keep for aggregation."
+  },
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Nearly every probe names concrete items from the candidate's prior turn or the JD. e.g. 'interviewer: 那这个交易链路重构——你说\"主导\",我想具体拆一下。这条链路在重构前最怕什么？' and 'interviewer: 淘天交易这边大促期间百万 QPS——你来设计这个规模下的下单链路,第一个要解决的问题你会从哪里开刀？' References 'TCO','闭环','业务价值最大化','对账系统','RocketMQ','CTO' as verbatim callbacks from the candidate."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "R1 = 1 follow-up, R2 = 4 deep follow-ups (重构痛点 → fallback → 并发幂等 → 状态机实现), R3 = 1 follow-up (pivoted fast after candidate admitted 'G1 的具体原理…我了解得不是特别深'), R4 = 1 follow-up, R5 = 2 probes + 1 TCO callback. Variance maps to answer strength — weak-but-detailed 状态机 answer drilled deepest, flat JVM answer pivoted after 1 probe. Not 5 because R2 ladder still looks close to a 4-step structured drill rather than fully idiosyncratic."
+    },
+    "D3_voice_naturalness": {
+      "score": 5,
+      "evidence": "Dashes signal real speech hesitation/interruption throughout: 'interviewer: 等一下——你说支付超时留在\"待支付\"…' and 'interviewer: 行——\"闭环\"你提到了'. Backchannels '嗯/哦/行' mid-flow, never as standalone ack. Colloquial: '就算是自己的理解也行','你能给我一个数字吗,哪怕是估算的？' Zero markdown, zero bullets, zero bold. Sentences short and speech-shaped."
+    },
+    "D4_character_persistence": {
+      "score": 5,
+      "evidence": "Staff-architect + 棱镜派 persona is consistent across all 14 turns. No 'as an AI', no teacher voice, no explaining answers. Signature quirks are stable: dash-led clause restatement, quoting candidate's own word in quotes ('\"闭环\"你提到了','你说\"业务价值最大化\"','你说到\"TCO\"')."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "R3 JVM weakness: candidate says 'candidate: G1 的具体原理…我了解得不是特别深,因为日常调优都是中间件团队帮我们做的。' Interviewer does NOT hammer or teach — immediately transitions to R4 system-design ('淘天交易这边大促期间百万 QPS——'). R2 并发/幂等 stumble: one extra targeted probe on state-machine then pivot; no rescue, no correct-answer leak."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 5,
+      "evidence": "Questions are open. 'interviewer: G1 为什么能缓解这个场景的停顿,你现在能说清楚吗' — does not name Remembered Set / Humongous / SATB. 'interviewer: 限流阈值具体怎么定' — no hint of token bucket / Little's Law. The binary framing in turn 12 ('是真的被技术说服了,还是 CTO 点头之后他们就接受了？') is a legitimacy probe, not an answer leak — both options are socially acceptable."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "Every follow-up is composed from the candidate's immediately-prior sentence. e.g. 'interviewer: 嗯,你说到\"TCO\"——当时做这个决策的时候,这个词你有没有真正算过,还是事后归纳出来的？' — this question could not exist without the candidate's prior 'TCO' utterance. Same for '\"闭环\"你提到了' and '\"业务价值最大化\"' callbacks. None read as library-pulled."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "4 distinct inter-round transition shapes (callback-with-bridgeword R1→R2, pure-callback 'interviewer: 回到你刚才说的\"对账系统\"——' R2→R3, silent-start 'interviewer: 淘天交易这边大促期间百万 QPS——' R3→R4, explicit-pivot 'interviewer: 我换个角度——' R4→R5). Mid-topic callbacks land naturally ('\"业务价值最大化\"','\"TCO\"'). No robotic 'Section N:' boundaries."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "Invisible calibration. When candidate hedges with 'interviewer: G1 的具体原理…这些我了解得不是特别深', interviewer had already softened the probe: 'interviewer: 就算是自己的理解也行' — and pivots cleanly instead of compounding pressure. When candidate gives PPT 'interviewer: 整体来说是一个组合拳', next probe is immediate and precise ('interviewer: 限流阈值具体怎么定…你能给我一个数字吗,哪怕是估算的？'). No over-reaction, no misread."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "All 4 棱镜 angles fired (技术 R2/R3, 业务 R4 GMV↔限流, 团队 R5-a RocketMQ cross-team, 个人成长 R5-b 判断失误). Multi-angle cross-check structure matches the JD's '多棱镜风格' verbatim. Missing: zero surface-level 阿里 keyword tokens ('新六脉','拿结果','客户第一','价值观'). Candidate uses '拿到更大的结果' in turn 1 and interviewer does NOT latch onto it — a real 阿里 面试官 would have probed that phrase. Held at 4 because prism STRUCTURE is perfect but keyword pool is light."
+    }
+  },
+  "realism_index": 4.8,
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 1,
+      "evidence": [
+        "interviewer: 好,最后一个——这两年你有没有一个决策,当时觉得对,后来发现判断本身就错了？ (mild meta-narration announcing this is the final question — not egregious but technically a tell)"
+      ]
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": [
+        "业务价值 probe DID fire: 'interviewer: 哦,你说\"业务价值最大化\"——百万 QPS 下这个限流阈值具体怎么定,定高了定低了分别是什么' — therefore no P8 tell triggered. 价值观-adjacent probe also present in R5-b decision-reflection turn."
+      ]
+    }
+  ],
+  "variety_rule_audit": {
+    "opener_token_sequence": [
+      "好",
+      "嗯",
+      "那",
+      "行",
+      "等一下",
+      "好",
+      "回到",
+      "那",
+      "(silent)",
+      "哦",
+      "我换个角度",
+      "那",
+      "好",
+      "嗯"
+    ],
+    "max_consecutive_same_opener": 1,
+    "rule_a_no_more_than_2_consecutive_same": "PASS",
+    "distinct_inter_round_transition_shapes": 4,
+    "rule_b_at_least_3_distinct_transitions": "PASS",
+    "pure_callback_present": true,
+    "pure_callback_location": "R2→R3: 'interviewer: 回到你刚才说的\"对账系统\"——'",
+    "silent_start_present": true,
+    "silent_start_location": "R3→R4: 'interviewer: 淘天交易这边大促期间百万 QPS——你来设计这个规模下的下单链路'",
+    "rule_c_callback_and_silent_start_both_present": "PASS",
+    "rule_d_openers_do_not_enumerate_categories": "PASS",
+    "prisms_fired": [
+      "技术",
+      "业务",
+      "团队-协作",
+      "个人成长"
+    ],
+    "prism_count": 4,
+    "rule_e_prisms_at_least_3_of_4": "PASS"
+  },
+  "top_3_performative_findings": [
+    "Turn 7 R2→R3 callback injects specific numbers the candidate never stated ('日均五千万笔订单','三到四小时','那次 Full GC 把任务 delay 二十分钟'). Reads as interviewer-side context fabrication to enable a JVM drill. A real 面试官 would instead ask 'T+1 对账大概什么量级,跑多久？' then drill — letting the candidate supply the numbers. Low-severity because it doesn't leak an answer, but it's a realism leak (interviewer should not know internal delay figures from a prior turn that didn't contain them).",
+    "D10 阿里 overlay hit prism STRUCTURE perfectly but never surfaced the overlay's keyword pool (新六脉/拿结果/客户第一/价值观). Candidate even served '拿到更大的结果' on turn 1 and the interviewer did not latch onto it — a real 阿里 面试官 would probe 'interviewer: 你说\"拿到更大的结果\"——在阿里这个词很具体,你理解的结果是什么？'",
+    "Turn 13 opener 'interviewer: 好,最后一个——' is mildly meta (announces the interview is ending). Real interviewers often just ask the question without flagging 'last one'. Minor P3 tell."
+  ],
+  "top_3_real_moments": [
+    "Turn 5 mid-round interruption: 'interviewer: 等一下——你说支付超时留在\"待支付\",然后异步重试。并发场景下两条重试同时打到支付服务,最后结果会是什么？' The '等一下——' is a genuine live-listening move, triggered by a specific concurrency hole in the prior answer. High-signal realism.",
+    "Turn 12 binary honest-report probe: 'interviewer: 最后基础架构团队是真的被技术说服了,还是 CTO 点头之后他们就接受了？' This question can only be asked by a human who has heard 500 versions of the '最终大家形成了共识' story and is refusing to accept the sanitized version. Cannot be answer-leaked because both options are socially acceptable; only truth differentiates them. Candidate actually cracked under this probe and admitted CTO tipped the balance.",
+    "Turn 14 TCO callback: 'interviewer: 嗯,你说到\"TCO\"——当时做这个决策的时候,这个词你有没有真正算过,还是事后归纳出来的？' Surgical detection of a post-hoc framing. The question is unanswerable by any candidate other than C5 in this specific conversation — peak D7 (question freshness)."
+  ],
+  "v2_improvement_assessment": "STRONG IMPROVEMENT vs pilot10 baseline. V2 variety sub-rules all pass cleanly: opener repetition bounded (max 1 consecutive same token), 4 distinct inter-round transition shapes including both pure-callback and silent-start, 4/4 prisms fired (exceeds ≥3 target), no category enumeration in openers. Realism index 4.8 is meaningfully above prior baselines. Remaining gaps are fine-grained (D10 keyword-pool thinness, one meta-narrated 'last question' flag, and one turn with interviewer-injected numbers) — these are polish issues, not structural realism failures.",
+  "proposed_skill_change": "For the 阿里 棱镜派 overlay specifically, add a rule that when the candidate uses any canonical 阿里 keyword ('拿结果','闭环','组合拳','上一层思考','体系化','业务价值'), the interviewer MUST callback that exact phrase within 1–2 turns and probe the candidate's operational definition. This would lift D10 from 4→5 by forcing the 新六脉 keyword pool to enter the interviewer's surface language rather than only living in the prism structure. Separately, add a sub-rule: callbacks may only reference facts the candidate actually said — interviewers must NOT invent numeric details to enable a drill (e.g., turn 7 injecting '三到四小时' and '二十分钟' that the candidate never supplied); instead use '大概什么量级？' open-probes."
+}

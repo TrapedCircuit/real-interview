@@ -1,0 +1,63 @@
+[round 1 — warmup]
+
+INTERVIEWER: Hi Arjun, thanks for making time today. Rough agenda is: I want to hear about what you've been building, dig into the notification service, and maybe one or two harder technical questions. About twenty minutes. Go ahead and walk me through the last couple of years — what you worked on and why you chose those things.
+
+CANDIDATE: Uh, so — yeah, thanks for having me. Um, so I've been at my current company for a little over two years now, we build SaaS software for HR teams. I own the notification service end-to-end, that's email, SMS, and push, handling roughly one million notifications per day at this point. The main thing I drove last year was building a throttling and deduplication layer on top of the existing dispatch pipeline. That ended up saving about forty thousand dollars a year in SMS API costs, which sounds modest, but our margins on that product line are thin, so it mattered to the business. Before that I was at a smaller startup, similar Java and AWS work. Did that — is that a good starting point, or should I go further back?
+
+INTERVIEWER: That's enough context. What specifically pulled you toward storage infrastructure? The Cloud Storage team owns the write path and replication layer — that's a different problem space than notification dispatch.
+
+CANDIDATE: Yeah, um — and I know it looks like a stretch on paper. But the problems I genuinely find most interesting in my current work are the ones about delivery guarantees and state consistency — like, can I actually prove a notification was sent exactly once, can I trust that my dedup store is consistent when two service instances are racing. I keep hitting the edge of what my current stack lets me reason about in terms of distributed consistency, and I want to go deeper on that. I've been working through the Raft paper, I've read the Dynamo paper. I might be wrong that my background translates cleanly, but I think the instincts around durability and correctness carry even if the specific systems are different. Did that answer your question?
+
+[round 2 — resume drill-down (throttling/dedup)]
+
+INTERVIEWER: Walk me through the dedup layer. Concretely — how does it decide to suppress a message before the SMS API call goes out?
+
+CANDIDATE: Uh, so — okay, so the core of it is we construct an idempotency key for each notification event. We do an insert into a Postgres table with a unique constraint on that key, using insert on conflict do nothing, and we check whether a row was actually inserted. If it was, dispatch proceeds. If not, we suppress. We also maintain a suppression counter per key, which is actually how we measured the forty-K savings — I can show the cumulative suppressed count over a billing period and multiply by the per-SMS rate. Um, and we have a TTL-based cleanup job that prunes old keys so the table doesn't grow forever. Did that make sense as an overview?
+
+INTERVIEWER: What's the exact shape of the key — what fields go into it?
+
+CANDIDATE: Yeah, um, so it's — user ID, which is a UUID, notification type, which is an enum in our system like PASSWORD_RESET or WEEKLY_DIGEST, and then the start of the current time bucket. We floor the current timestamp to the nearest fifteen-minute boundary and include that. So the key is a hash of those three things. For some notification types we also fold in a content hash — for instance, if two different password reset events fire within fifteen minutes they carry different tokens, so they should both go through. There were actually some internal debates about whether the content hash was always the right call or whether it reopened the door to spam in some edge cases. I think we landed on it being opt-in per notification type. Did that answer your question?
+
+INTERVIEWER: Yeah. Now — two instances of your service are running, exact same notification event arrives on both at the same millisecond. What happens?
+
+CANDIDATE: Uh — yeah, um. So — [pause] so both of them are constructing the same idempotency key, both are doing the insert. In Postgres, the unique constraint will serialize that at the index level — one insert wins, the other gets a conflict exception. We catch that, and the one that gets the conflict suppresses. So in theory the database is the backstop. But — um — I'm thinking about the case where the event is coming off SQS, which it is. Under normal circumstances the visibility timeout prevents both consumers from processing the same message. But if there's a redelivery — say, the first consumer times out before acking — you could get two consumers on the same message at different times, and the dedup key handles that because it's based on the event properties not the SQS message ID. Um. Am I getting at what you're asking?
+
+INTERVIEWER: Take your time. You're in the right area — finish the thought.
+
+CANDIDATE: Yeah, okay. So, uh — actually, I want to be more precise. Before we do the insert, we also acquire a Postgres advisory lock keyed on the hash of the idempotency key. So the sequence is: acquire advisory lock, do the insert on conflict, release. That means two concurrent threads or instances can't even race to the insert step — one blocks on the lock acquisition. The unique constraint is still there as a hard safety net, but the advisory lock is what prevents the race in practice. We've run two instances for about eight months and have zero confirmed double-sends. I can verify that from the suppression counters because a real double-send would show up as zero suppression on that key. Did that answer your question better?
+
+INTERVIEWER: That's clearer. Your dedup state is in Postgres today. If the service needed to handle ten million notifications a day — ten x current load — what's the first thing in that design that breaks?
+
+CANDIDATE: Um, so ten million a day is — let me think — that's roughly a hundred and fifteen per second average, with spikes maybe three to four hundred per second if it's anything like our current traffic shape. [pause] The first thing that breaks is probably write throughput on the dedup table. Right now we're at ten to fifteen inserts per second there and we're fine. At three to four hundred spikes, the advisory lock is going to serialize heavily and the table will be a bottleneck before anything else. I'd move the hot-path check — the idempotency check — to Redis. Use SET NX with a TTL equal to the window, because that's an atomic operation Redis is built for and it doesn't require a lock. I'd keep Postgres for the audit log — the suppression counters, the durability-of-record stuff — because that data needs to survive a Redis restart. So split: Redis for the fast path check, Postgres for the durable audit. I might have the exact Redis command slightly wrong but that's the direction I'd go. Did that answer your question?
+
+[round 3 — harder probe where nerves show]
+
+INTERVIEWER: That direction is reasonable. Let me shift. Java 17, you mentioned you've played with virtual threads. If you replaced your current thread pool executor with a virtual thread executor on the notification dispatch path, and somewhere in that path you have a synchronized block — say around your retry counter update — what would happen to your concurrency model?
+
+CANDIDATE: Uh — yeah, um. Virtual threads. Okay so — virtual threads are scheduled on top of carrier threads, which are platform threads. And if a virtual thread does a blocking I/O call, normally the scheduler unmounts it from the carrier and parks it, which is the whole point — you can have many more concurrent operations than you have OS threads. But if there's a synchronized block... [pause] I know there's something specific that happens there. Um. I think — I believe if a virtual thread holds a monitor and then does blocking I/O, the scheduler can't unmount it, so the carrier thread is blocked along with it. Is that — am I on the right track?
+
+INTERVIEWER: Keep going.
+
+CANDIDATE: Okay, so — uh — if the carrier is blocked because the virtual thread can't be unmounted while holding the monitor, then you've lost the benefit for that code path. And if you have many virtual threads doing this simultaneously, you could exhaust the carrier thread pool, which is typically sized to your CPU count. So the fix for the retry counter specifically is to replace synchronized with ReentrantLock from java.util.concurrent, because j.u.c locks are Loom-aware — when a virtual thread blocks on a ReentrantLock, the scheduler can correctly yield the carrier. Or if the retry counter is just an integer increment, a plain AtomicInteger would also work. I might have gotten a specific JDK detail slightly off, but I think that's the core of it. Did that answer your question?
+
+INTERVIEWER: You got the core right. One more — your service's p99 latency has crept from 800 milliseconds to 2.4 seconds over three weeks, no code deploy, same traffic volume. Where do you start?
+
+CANDIDATE: Uh, so — yeah. Three weeks of gradual creep, no code change, same traffic. [pause] First I'd look at GC. In Java with G1, if your old generation is growing — maybe a slow memory leak, maybe more object promotion than before — the GC pause times go up, and that shows up most clearly in p99 because long pauses barely move the median. I'd pull the GC logs, look at old gen occupancy trend over those three weeks, look at time-in-GC per minute. Second, I'd check the Postgres side — specifically, if the dedup table or the audit table has grown significantly, autovacuum might be running more aggressively and I could be seeing lock contention or bloat. I'd look at pg_stat_user_tables, n_dead_tup in particular, and the last autovacuum timestamps. Third, I'd check our downstream provider latency — we log per-provider response times, so I can graph whether the SMS API started rate limiting us more and we're burning time in backoff retries. GC is probably my first guess given the gradual creep pattern. Did that answer your question?
+
+INTERVIEWER: Reasonable differential. Anything on the infrastructure side — outside the JVM entirely?
+
+CANDIDATE: Oh — yeah, um, I should have led with that actually. I'd look at CloudWatch metrics for the EC2 instances: CPU, network. If an autoscaling event reduced instance count, or if AWS migrated an underlying host and we have higher network jitter to the RDS endpoint, that would show up as p99 regression without any GC change. I'd also check if there's been any AWS infrastructure event in the region. I think I jumped to JVM internals too fast there. Did that cover it better?
+
+[closing]
+
+INTERVIEWER: Yeah, that's — uh — that's all useful. Is there anything about the notification service work that you feel we didn't get to, that would be important for me to know?
+
+CANDIDATE: Yeah, um, so — the monolith to microservice migration. I led that for the notification slice over about six months. The hard part was cutting over the dispatch path without any downtime or data loss. We ran the old monolith dispatch and the new microservice in parallel under a feature flag for two weeks, with a comparison log that flagged any case where they made different send decisions on the same event. Only once we had zero divergence for forty-eight consecutive hours did we flip the flag. I kept a rollback path live for another month after that. I think the discipline there — having a real parallel-run period, having the rollback ready — is maybe closer to what you deal with in storage infra than the notification logic itself, because you're making live changes to data durability paths. I wasn't sure if there was time to get into it. Did that — was that worth mentioning?
+
+INTERVIEWER: It was. What questions do you have for me?
+
+CANDIDATE: Uh, so — one thing I'm genuinely curious about: for a team operating at the durability bar of Cloud Storage, how do you actually validate a change to the replication path before it reaches production? Like, what does staged rollout look like when the thing you're protecting is eleven nines? I ask because in my current work I've had to be very careful about correctness at much smaller scale, and I'm curious what the practices look like when the stakes are higher.
+
+INTERVIEWER: Short answer is a combination of failure injection tests, formal modeling for protocol changes, and then staged rollout at the cell level — single cell, monitor, expand. The formal side is what makes it interesting but that's a longer conversation. Thanks, Arjun, that's time. We'll follow up through the recruiter.
+
+CANDIDATE: Thank you so much, I appreciate your time. And, uh, thanks for being patient when I was working through the race condition question — I was a little in my head. Appreciate it.

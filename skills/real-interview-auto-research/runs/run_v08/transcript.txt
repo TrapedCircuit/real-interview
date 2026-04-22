@@ -1,0 +1,117 @@
+[Round 1 — Warmup]
+
+Interviewer: Hey, thanks for joining — I know these things can get stacked back-to-back so I'll try to keep us moving. I'm Priya, I've been on the storage infrastructure side here for about twelve years now. So — hm — let me start simple: walk me through the last few years, where you've been, what you chose to work on, and why. Three minutes or so.
+
+Candidate: Uh, sure. So, yeah — I've been at my current company for about five years, started as SDE I and got promoted to SDE II around year three. Most of my time has been on the notifications platform — email, SMS, push. The biggest thing I did was move the notifications module out of our monolith into its own microservice, which was like — uh, a year-long effort with a small team. And then the part I'm honestly most proud of is the throttling and dedup layer I built on top of it. We were getting duplicate notifications sometimes due to retries, costs were climbing, and I built something that basically eliminated the duplicates and saved us around forty thousand dollars a year in SMS spend. That's kind of the highlight. Is that — did that answer what you were looking for?
+
+Interviewer: Yeah, that's a good start — the forty-k number is specific, I like that. And — hm — what specifically pulled you toward this Cloud Storage role as opposed to, I don't know, staying on the application-services side where you clearly have depth?
+
+Candidate: Yeah, so — um — I've been thinking about this a lot actually. I feel like I've kind of reached the ceiling of what I can learn staying at the application layer. Like, the notification service is solid now, but the interesting problems — replication, durability guarantees, consistency at scale — those are lower down. And Google Cloud Storage specifically has this reputation for extreme reliability — eleven nines is just — that's a different class of problem. I want to be on a team that's had to think through those guarantees for real. I might be wrong about what the day-to-day actually looks like, but that's what draws me.
+
+[Round 2 — Resume drill-down: dedup/throttling layer]
+
+Interviewer: OK, let's dig into the dedup layer you mentioned. Pretend I'm an engineer joining your team and I need to actually understand this thing — explain the problem, the design you landed on, and specifically what made it hard.
+
+Candidate: Uh, yeah. So the problem was that upstream services would retry notification requests — sometimes the same request multiple times — and we'd end up sending the same SMS twice. Which is bad for the user experience and, more concretely, it was costing money. So what I built is an idempotency key store. Each incoming notification request has a key that's a hash of the user ID, the template ID, and the event ID. We store those keys in Postgres with a timestamp. When a request comes in, we check if the key already exists — if yes, we drop the request as a duplicate. If no, we insert the key and allow the notification to go through. And there's a time window — we keep keys for twenty-four hours, so anything older than that gets treated as a fresh request.
+
+Interviewer: Hm — OK so you check, then insert. What happens if two retries of the same request arrive at almost the same time — let's say fifty milliseconds apart? Walk me through what your service sees.
+
+Candidate: Uh — yeah. So both of them would — hmm. Both would query Postgres, both would see the key doesn't exist, and then both would try to insert. One of them would succeed and one would get a unique constraint violation. So — um — I handle that by catching the constraint violation and treating it as a duplicate, same as if the key had been there at check time. So the net result is correct — one notification gets through, one gets dropped.
+
+Interviewer: Right. Was the unique constraint there from day one, or is that something that came after you saw something go wrong?
+
+Candidate: That's — uh — honestly, the constraint came after. The first version just did a SELECT and then, if nothing was found, an INSERT. And we were still seeing duplicates in production — not many, but like, a couple hundred a week, which added up. It took me a bit to figure out — uh, I mean I was looking at the logs for a while — that two threads could both read "key not found" before either one had written anything. Once I understood that, I added the unique constraint and rewrote the logic to INSERT and catch conflicts. After that the duplicate count basically went to zero.
+
+[Round 3 — Lateral pivot: recovery boundary]
+
+Interviewer: OK — wait, let me actually back up and go sideways here. You said keys live in Postgres and survive restarts, and messages come from SQS. What happens to your dedup guarantee if the service crashes in the middle of processing a batch?
+
+Candidate: Oh — uh — hm. So. Messages in flight when we crash would go back to the SQS queue after the visibility timeout expires. When they're redelivered, we'd do the idempotency check again. The keys are in Postgres so they're durable, so — I think that's safe. Unless... unless the key was written before the SMS was actually sent. In that case the key would be there, we'd drop the retry, and the notification just... never gets delivered.
+
+Interviewer: OK so — take a second with that. The key is written, the SMS send fails or we crash between those two steps. What does the world look like when the retry comes in from SQS?
+
+Candidate: Yeah — uh — so the key would be in the database, showing this notification was processed. The SMS wasn't actually sent. The retry comes in, we see the key, we drop it as a duplicate. So the user just... doesn't get the notification. Which is — hm — actually worse than a duplicate. A duplicate SMS is annoying, a missed notification could mean someone misses a password reset or a payment alert. And I think — yeah, we actually hit this in production. We had a bug where the SMS provider call was timing out sometimes, we were writing the key anyway, and those notifications were getting silently dropped. We fixed it by only writing the key after we confirmed a successful response from the provider. But that reopened the window where two concurrent requests could both see no key. So it's — it's a tradeoff I went back and forth on for a while.
+
+Interviewer: Hm. Did you ever look at making the key write and the actual send more atomic — like, was an outbox approach on the table at all?
+
+Candidate: Yeah, we talked about that. The challenge is the SMS provider is a third party — you can't include them in a Postgres transaction. We considered writing a "pending send" record and the idempotency key in one transaction, and having a separate worker do the actual send. That would give you the atomicity you want. But we didn't have bandwidth to build it, and the risk profile — occasional duplicate SMS — was something the business could live with. So we went with: try the send first, write the key on success. Accept that a crash between send and key-write means a duplicate. That felt like the better failure mode for us.
+
+[Round 4 — Coding in chat]
+
+Interviewer: OK — hm — I want to shift to code for a bit. Your dedup layer hits Postgres on every notification request. Imagine you're adding an in-memory hot-path check in front of Postgres — something to short-circuit the obvious duplicates before you even make a DB call. Write me a class in Java — call it NotificationDedup — with one method: tryRecord that takes a String key and a long nowMillis, returns true if the key is new within the configured window, false if it's a duplicate. In-memory, single-process, window configurable at construction. Don't worry about persistence — just the in-memory logic. Think out loud as you go.
+
+Candidate: Uh — OK. So — yeah. In-memory sliding window. I need to store keys with their insertion time, and be able to check if a key exists within the window. Let me think about the data structure. A HashMap from key to timestamp would let me check and insert in O(1). For eviction — I need to remove keys that are outside the window. LinkedHashMap keeps insertion order, so if keys come in roughly time-ordered, I can walk from the front and stop when I hit something still in the window.
+
+OK, let me write this out.
+
+public class NotificationDedup {
+    private final long windowMillis;
+    private final Map<String, Long> seen = new LinkedHashMap<>();
+
+    public NotificationDedup(long windowMillis) {
+        this.windowMillis = windowMillis;
+    }
+
+    public synchronized boolean tryRecord(String key, long nowMillis) {
+        evict(nowMillis);
+        if (seen.containsKey(key)) {
+            return false;
+        }
+        seen.put(key, nowMillis);
+        return true;
+    }
+
+    private void evict(long nowMillis) {
+        Iterator<Map.Entry<String, Long>> it = seen.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Long> entry = it.next();
+            if (nowMillis - entry.getValue() > windowMillis) {
+                it.remove();
+            } else {
+                break;
+            }
+        }
+    }
+}
+
+So — um — the eviction walks from the front and breaks as soon as it hits an entry still in the window, because LinkedHashMap preserves insertion order and keys are inserted in time order. That makes eviction O(k) where k is the number of expired keys, not O(n). The synchronized on tryRecord makes it thread-safe. Is that — yeah, I think that's the basic version.
+
+Interviewer: OK so — yeah, that eviction is cleaner than scanning everything. The synchronized gives you correctness but — hm — what are you giving up, and is there a way to keep correctness while loosening the lock?
+
+Candidate: Yeah so — synchronized is a global lock on this object, which means all threads calling tryRecord are fully serialized. For high throughput that's a bottleneck. If I used ConcurrentHashMap instead, I could use putIfAbsent to do the check and insert atomically. putIfAbsent returns null if the key was absent and just inserted, returns the existing value if it was already there. So tryRecord would call putIfAbsent, check the return, and that's thread-safe without a global lock. The eviction becomes trickier — you can't walk and remove atomically from ConcurrentHashMap with the same iterator guarantee — but for this use case, if we occasionally let an expired key block a request for a few extra milliseconds, that's probably acceptable. The correctness risk is false duplicates, not missed dedup, which is the safer failure direction.
+
+Interviewer: Hm — yeah, that tracks. One more thing on this: if two threads call tryRecord with the same key at literally the same instant on a ConcurrentHashMap — both see the key is absent — does putIfAbsent still give you the right answer?
+
+Candidate: Um — yes. ConcurrentHashMap.putIfAbsent is atomic at the bucket level. So even if two threads both determine the key is absent before calling putIfAbsent, only one of them will actually insert — the other will get back the value the first thread put in. So one returns true, one returns false. That's correct behavior, no synchronization needed on top.
+
+[Round 5 — Java / Loom internals]
+
+Interviewer: OK — you mentioned virtual threads, that you'd played with Loom. In your notification service you have threads doing synchronous HTTP calls to the SMS provider. Walk me through what happens to those threads while they're blocked waiting on the response, and what changes with virtual threads.
+
+Candidate: Yeah so — uh — without virtual threads, each of those HTTP calls is running on a platform thread, which maps one-to-one to an OS thread. While it's blocked on I/O — waiting for the SMS provider to respond — that OS thread is just sitting there. Not running anything. So if you have many in-flight requests, you're burning a lot of OS threads, and threads are expensive — memory, context switching. With virtual threads, you have a virtual thread per task, mounted on a smaller pool of carrier threads. When the virtual thread hits a blocking operation — like that HTTP call — the JDK unmounts it from the carrier thread, the carrier picks up another virtual thread to run, and when the I/O completes the original virtual thread gets re-mounted and continues. So you can have hundreds of thousands of virtual threads with a handful of carrier threads.
+
+Interviewer: OK so — hm — unmounts on blocking I/O, that's the happy path. When does a virtual thread not unmount?
+
+Candidate: Oh yeah — so if the virtual thread enters a synchronized block or method, it gets pinned to its carrier thread and won't unmount even if it blocks. That was a known limitation in the early Loom releases. The fix is to use ReentrantLock instead of synchronized in any code that might block. And also JNI calls — I think native calls pin the virtual thread to the carrier as well.
+
+Interviewer: Yeah — and do you have a sense of why synchronized causes pinning, where ReentrantLock doesn't? Like, what's actually different there?
+
+Candidate: Um — I think — hm — the JVM's built-in monitors are tied to the OS thread. So when a virtual thread holds a monitor lock, the JDK can't safely unmount it because the lock is bound to the OS thread underneath. ReentrantLock is implemented entirely in Java, in user space — it uses AbstractQueuedSynchronizer, which is just state in a Java object. So the JDK can unmount the virtual thread while it holds the lock and re-mount it on any carrier thread later, because there's no OS-level thread affinity on the lock. I might be slightly off on the exact implementation detail, but that's the conceptual difference I understand.
+
+[Round 6 — Bridge to JD scale]
+
+Interviewer: That's the right intuition, yeah. Hm. OK, let me zoom out — and I want to make this concrete to the role. You've been building for one million notifications a day. This team operates the write path and replication layer behind Google Cloud Storage — we're talking hundreds of millions of object writes a day across forty-plus regions, durability guarantees at eleven nines. Your idempotency thinking is solid at your current scale. If I ask you to design a dedup primitive for PUT operations at GCS scale — a client retries a PUT, we need to guarantee exactly-once object creation — what's the first thing that's fundamentally different about the problem compared to your Postgres-plus-SQS setup?
+
+Candidate: Uh — yeah. Hmm. That's — that's a big scale jump. The first thing I think of is you can't have a single Postgres table as the idempotency store — at that volume across forty regions it would be a massive bottleneck and a single point of failure. So the check itself needs to be distributed. But then — um — if you have replicas of the idempotency state across regions, and two different regions both check "has this PUT been seen" independently, they might both see "no" if the write hasn't propagated yet, and you'd let through two writes for what should be the same object. So you need the idempotency check to be consistent across replicas, not just available. And I think — this is where I'm a bit outside my depth — you probably can't use a separate idempotency service for this at all. The dedup has to be a property of the storage layer itself. Something like an atomic compare-and-swap at the object level, where the first write wins and subsequent writes with the same ID are rejected by the storage engine directly.
+
+Interviewer: OK so — you landed on this tension between distributed and centralized. If you had to pick one property — correctness, availability, or latency — that cannot be compromised for the dedup primitive, and briefly justify why the other two can flex — what would you say?
+
+Candidate: Correctness. Because if two writes both succeed and create two different versions of what should be the same object, the client's view of the world is wrong — and for a storage service, that's a data integrity failure. Availability you can flex — under a partition you return an error to the client rather than guess, and the client can retry later. Latency you can flex — the dedup check can add some overhead on the write path, and for durability guarantees at this level, clients are presumably not expecting sub-millisecond PUT responses. But correctness is the invariant you can't break.
+
+[Round 7 — Closing]
+
+Interviewer: Yeah — OK. Hm. Last thing before I let you go: what's something about your work on the notification service that you wish I'd asked about, that you think would have shown a stronger side of you?
+
+Candidate: Um — yeah, actually. I didn't get to talk much about the observability side of the dedup layer. We built detailed metrics — per-channel duplicate rates, key collision rates, how full the dedup window is at any given time — and I put a lot of work into making the system transparent about why a notification got dropped. Like, every dropped notification wrote a structured log entry with the matched key and the original timestamp. Because without that, when a customer calls to say they didn't get their OTP, you have no idea if it was dropped as a duplicate or if the send failed. I think that kind of operational transparency is pretty important for infrastructure work generally, and — yeah, I would've liked to show that side.
+
+Interviewer: OK — good to know. That's all the time we have. Thanks for working through these with me — we'll follow up on next steps.

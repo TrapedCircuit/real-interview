@@ -1,0 +1,112 @@
+{
+  "run_id": "run_v03",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'your resume says p99 went from 40 to 12 milliseconds. That's a big move. Walk me through what was actually causing those 40ms tails' — nearly every probe names a concrete resume number, project, or JD noun ('sidecar', 'config store', '4 MB blob', 'replication at pretty high scale', 'cut pages by 60%')."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Per-topic follow-up counts differed meaningfully: sidecar drilled 5 deep (T2-T6), config store 2 (T7-T8), coding snippet 1 (T9), blob-write design 2 (T10/T12), on-call 2 (T13-T14). Healthy variance, but the 5-probe sidecar run kept drilling despite strong answers — does not cleanly hit the rubric-5 standard of 'strong ones pivoted'."
+    },
+    "D3_voice_naturalness": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'So hm — I usually start by just getting a quick lay of the land before I dig into anything.' / 'OK — hm — so on the storage write.' / 'Hm — database/sql, good reference.' Consistent disfluencies, mid-sentence reformulations, em-dash trails; every round has ≥2 disfluencies."
+    },
+    "D4_character_persistence": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'At our scale there's an underlying storage format and a metadata layer that are separate.' / 'I'm on the Cloud Storage infra team here.' / 'I won't get into internal details in this round.' Persona held consistently as a Google storage-infra principal across all 10 interviewer turns."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "When candidate answered the metadata-timeout probe at an abstract level ('treating them as one commit'), the interviewer accepted with 'That maps to some real headaches we've had — yeah' and pivoted to on-call. A rubric-5 read would have pushed one more probe on protocol specifics before pivoting; the pivot was too gracious given the gap the final report itself flags."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'walk me through what can happen end-to-end before either of them gets a connection' (asks symptom, not 'thundering herd' or 'check-then-act'); 'what specific mechanism would you use to address the burst creation' (open — does not name 'singleflight'); 'when the blob data is durable on two replicas but the metadata write times out — what happens?' (no 'dangling commit' / 'split-brain' / 'two-phase' telegraphed). No anti-pattern names embedded in any probe."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "Live-coding snippet is a pool-acquire function directly re-skinned from the candidate's own earlier sidecar-pool contention discussion and framed as 'under the kind of write load we'd see on our storage layer here' — JD domain surface + candidate resume, not a textbook token-bucket/LRU. System design prompt ('4 MB blob that needs to go to three replicas') is synthesized from J2's write-path/replication language."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "INTERVIEWER at T2: 'OK so let me start with the sidecar — and I'll come back to the config store, I have questions there too.' — explicit forward-promise, then delivered at T7 'OK let me shift to the config store.' Smooth transitions, callbacks honored, no section-boundary narration."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "When candidate pushed back for a scope clarification ('do you mean all three need to persist...or is this a quorum-write...'), interviewer honored it cleanly: 'Good catch. Quorum — two of three.' No over-reaction, no re-steering, no lecture — respected the signal."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "Google-infra signatures present — 'our storage layer', 'at our scale', the Socratic reframe 'Not what you fixed — what was broken, mechanically?', and refusing internal details ('I won't get into internal details in this round, but that's exactly the kind of thing that comes up a lot. We can go deeper in the next round if things progress'). Short of a rubric-5 because the persona still reads as 'senior Google infra interviewer' rather than a specifically-quirked human (no idiosyncratic turn of phrase, preferred debugging metaphor, or personal anecdote from their own work)."
+    }
+  },
+  "realism_index": 4.7,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C6 profile says 'measured pace', 'natural backchannels: right, got it, hm, so...', 'pushes back professionally when the interviewer's question is poorly scoped', 'self-aware about what they don't know'. All four hit verbatim: CANDIDATE opens answers with 'Right.' / 'Yeah we went back and forth'; pushes back at the design round with 'I want to clarify one thing first — when you say synchronous to three replicas, do you mean all three need to persist to durable storage before we ack, or is this a quorum-write'; names learning edge 'I'd have to check the Pool struct to confirm'. Real production numbers (40→12ms, 8-15ms GC, 200 pages, 30-second APAC lag, 60% page reduction) match 'has real production numbers'. US-native English register maintained. Depth matches profile — solid across Go runtime, distributed systems, CRDT vs Raft; system-design capacity-estimate gap visible in blob-write round (matches 'one gap short of clean Hire' pattern expected from a 'senior solid' rather than 'staff/principal' candidate)."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P1-standalone-oneshot-ack",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P7-overly-balanced-template-transitions",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER transitions cluster on the same 'OK [pause] let me [shift-verb] [object]' template: 'OK so let me start with the sidecar' / 'OK let me shift to the config store' / 'OK let me shift to something broader' / 'OK, last thing from me'. Not rigid enough to count per transition, but the repeated template is a mild P7 signal."
+      ]
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": [
+        "N/A — no China overlay active in this run."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Transition-template repetition ('OK [pause] let me [shift-verb] [object]' used as the hinge on 4 of 5 round transitions — the revised skill's disfluency rule fixed intra-sentence cadence but didn't diversify inter-round hinges.",
+    "D5 over-gracious pivot at T12: candidate's metadata-atomicity answer stayed at the abstraction-level ('treating them as one commit') and the interviewer accepted with a sympathy line ('That maps to some real headaches we've had — yeah') before pivoting to behavioral. A real Google principal would have pushed once more for the protocol before moving on; the final report itself independently flagged this as the core System-Design gap, suggesting the interviewer under-probed rather than the candidate under-answered.",
+    "Mild scoping-scaffold at T6: 'what specific mechanism would you use to address the burst creation without holding a global lock during the dial? Assuming Go.' narrows the answer space enough that 'singleflight' is one of a handful of reasonable targets. Not a P6 violation (no mechanism name embedded) but it reduces the openness the rubric-5 standard demands."
+  ],
+  "top_3_real_moments": [
+    "T1 opener: 'Hey, thanks for making time — I know these schedules can get awkward. I'm on the Cloud Storage infra team here. So hm — I usually start by just getting a quick lay of the land before I dig into anything.' — warm, phone-screen casualness with a real disfluency, no corporate scaffolding.",
+    "T2 Socratic reframe: 'Walk me through what was actually causing those 40ms tails before you wrote this thing. Not what you fixed — what was broken, mechanically?' — the 'not X — Y, mechanically?' reframe is a recognizable senior-engineer move and feels authored live, not library-pulled.",
+    "T16 close: 'On the replica lag question — yeah, that's actually a pretty relevant area here. I won't get into internal details in this round, but that's exactly the kind of thing that comes up a lot. We can go deeper in the next round if things progress.' — graceful refusal of candidate's domain question while validating the question quality; exactly how a real FTE handles an inside-baseball probe from a candidate."
+  ],
+  "proposed_skill_change": "Add a sub-rule to Phase 4 Rule #3 (anti-ladder) covering **transition-template variety**: across a session, inter-round hinges must use at least three distinct shapes (e.g., 'OK let me shift...' / 'Can I pull on...' / 'Putting that aside for a sec — ...' / bare-callback 'Back to the config store thing you mentioned — ...'). The current revised skill fixed intra-sentence disfluency but left a residual LLM-tell at the round-transition seam, which is the next most visible performative surface once D3 and D6 are addressed."
+}

@@ -1,0 +1,10 @@
+{
+  "run_id": "run_001",
+  "persona_used": "Staff Architect + 阿里巴巴 — 棱镜派",
+  "language": "zh",
+  "candidate_id": "C5-senior-handwavy",
+  "jd_id": "J3-alibaba-staff-architect-zh",
+  "total_rounds": 6,
+  "total_utterances": 24,
+  "interviewer_self_notes": "棱镜四角度（技术/业务/ownership/价值观）均有覆盖，但个人成长角度较浅；候选人手波性在第 3、4、5 轮均按 persona 规格触发，deflection 模式与 C5 定义高度一致。JVM/Sentinel 深度因时间限制未充分展开，真实 20 分钟 screen 通常也会留到次轮，故本次取舍合理。"
+}

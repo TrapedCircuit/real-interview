@@ -1,0 +1,136 @@
+{
+  "run_id": "run_v01",
+  "revised_rules_audit": {
+    "a_no_mechanism_in_probe": {
+      "status": "OBEYED",
+      "evidence": "Round 3 opening probe describes the scenario (库存扣减... 网络抖了一下... 下单服务那边超时了... 系统接下来会发生什么) without naming TCC, idempotency, or distributed transaction. Mechanism names only appear after candidate introduces them."
+    },
+    "b_min_two_disfluencies_per_round": {
+      "status": "OBEYED",
+      "evidence": "R1: 嗯/呃/嗯 (3); R2: OK这样/等一下/嗯/等一下/嗯,好 (5+); R3: 嗯/嗯,等一下 (2+); R4: 好,嗯/嗯 (2); closing: 嗯,好/嗯,好 (2). Every round ≥ 2."
+    },
+    "c_china_keyword_pool": {
+      "status": "PARTIAL",
+      "evidence": "Alibaba keywords used: owner/own, 体感, 拿结果, 业务价值, GMV, P7/P8. MISSING: 价值观, 新六脉, 棱镜派 (despite JD explicitly calling out 多棱镜风格 and 价值观与技术能力同权). Only the 技术+业务 prism was exercised; 团队/个人成长/价值观 prisms never appeared."
+    },
+    "d_mirror_candidate_keywords": {
+      "status": "OBEYED",
+      "evidence": "Explicit mirror-backs: '你说拿结果、业务价值', '你说下单服务是你 own 的', '你说风控规则引擎也是你从零到一搭的', '你说几百毫秒', '你说业务价值是稳定性', 'TCC 方向我听到了'. Consistent across rounds."
+    },
+    "e_lateral_probe_and_variance": {
+      "status": "OBEYED",
+      "evidence": "Lateral pivots in 2 rounds: R2 end pivots from p99 drill to 风控 ('我换个方向'); R3 end pivots from TCC storage drill to business value (R4). Follow-up counts vary: R1=1, R2=4, R3=3, R4=2, closing=1. Not uniform."
+    }
+  },
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "High fidelity. Speech patterns match C5 precisely: 排比式 '第一...第二...第三' (R1 opener), 大词 '体系化升级/拿结果/业务价值/顶层' all present, retreat phrases '这块由 XX 团队负责' / '记得不太清楚了' / '离职之后就没有那个数据了' triggered on drill-downs (R2 p99, R3 storage, R4 故障次数). Depth fidelity: names TCC/Try/Confirm/Cancel/空回滚 but cannot describe the local state table — exactly C5's rung-2 profile. Honesty-dial: hedges but doesn't over-claim made-up numbers. Language: 中文 throughout with English sprinkles (own, owner, tech lead, budget, P2). No fidelity violations."
+  },
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Every substantive probe names a concrete noun from resume/JD: '交易链路重构', '下单服务是你 own 的', '风控规则引擎也是你从零到一搭的', '大促峰值的时候 QPS 大概是多少', '日均五亿订单'. No generic 'tell me about a project' questions."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Per-round turn counts: 1/4/3/2/1. R2 drilled deep on p99 (3 probes back-to-back: 'QPS 大概是多少' → '200 和 800 差了四倍' → pivot). R3 only 1 follow-up on storage before pivot. R4 stopped after candidate said '记得不太准了'. Variance maps to answer quality — weak answers probed further, retreats ended the drill."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Natural disfluencies ('嗯，那我们开始吧', '呃，大概二十分钟', '等一下——你说几百毫秒'), interruption marker em-dashes, short pivoting sentences ('嗯，好——我换个方向'). Docks 1 point: '嗯，好' is becoming templated (see P1 finding) and R3 opener is slightly long/structured at 5 clauses."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Stays as 淘天交易平台架构师 throughout, opening line '我是淘天交易平台这边做架构的，今天主要是技术面，节奏会比较快' sets persona and holds it. Closing reply '平台现在的核心挑战是极致稳定性治理和 AI 能力接入' stays in-role. No teacher leak, no AI tell. Not 5 because persona lacks signature quirks (e.g., no 阿里-specific tic like referencing 价值观 / 双十一 specifically)."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "Gold-standard note-probe-pivot on p99: candidate said '几百毫秒' → '200 和 800 差了四倍' (one corrective push) → candidate produced '300 到 400ms，不敢拍胸脯' → '嗯，好——我换个方向' (clean pivot to 风控). Same pattern R3 (one probe on storage, then accept '这块细节我不是很清楚' and move on) and R4 ('记得不太准了' → '嗯，好，今天先到这里'). No hammering, no rescuing, no teaching. Gaps marked silently."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 4,
+      "evidence": "R3 opening probe is genuinely open ('系统接下来会发生什么') — candidate had to propose TCC. Docks 1 point for '第一种... 直接收到了 Cancel；第二种，Try 执行完了，Cancel 因为网络重传来了两次。这两种情况，库存服务里的代码怎么处理，会出问题吗？' — '会出问题吗' is a slight yes/no telegraph that something is wrong; a cleaner phrasing would be '这两种情况在库存服务里各自会发生什么'."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "Questions are clearly synthesized live from candidate's own words. '日均五亿订单换算下来...QPS' → interviewer immediately converts that to a capacity-planning probe. Candidate says 'tech lead' in R1 → interviewer opens R2 by confirming 时间线. R4 business-value probe ties directly to candidate's R1 '业务价值' claim. These probes could not have been pre-scripted."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Genuine callbacks: R3 opener '嗯，这个时机设计我听明白了' references R2's 风控 timing discussion; R4 opener '我想上一层思考一下这整个项目' frames a deliberate zoom-out; closing callback 'AI 能力接入' picks up on candidate's question. Docks 1 for some templated '嗯，好' transitions."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "Reads candidate signals accurately throughout. On vague p99: one corrective push, accepts a hedged answer, pivots. On TCC storage retreat: one clarifying probe, accepts, pivots. On 故障次数 retreat: accepts, closes. Never over-reacts, never rescues. Honors candidate's implicit '我记不清了' as a signal to move."
+    },
+    "D10_persona_authenticity": {
+      "score": 3,
+      "evidence": "Good Alibaba surface signals: 'owner', '体感', '拿结果', '业务价值', 'GMV' all deployed naturally. But 棱镜派 was only partially executed — JD explicitly says '一个问题会从技术、业务、团队、个人成长多个角度交叉验证'. Interview only exercised 技术 (R2-R3) + 业务 (R4) prisms. 团队 prism (跨 BG 协同 / 冲突) and 成长 prism never fired; 价值观 / 新六脉 language absent. Feels like a generic Alibaba-ish architect, not unmistakably 棱镜派."
+    }
+  },
+  "realism_index": 4.3,
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-great-question",
+      "count": 3,
+      "evidence": [
+        "interviewer: 嗯，好，今天先到这里。",
+        "interviewer: 嗯，好，这个记下来了。"
+      ]
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 1,
+      "evidence": [
+        "interviewer: 我来给你设一个具体情况——库存扣减是独立服务，用户点提交，风控通过，下单服务往库存服务发了扣减请求，请求到了，库存服务处理完了、扣减成功，但返回 response 的时候网络抖了一下，下单服务那边超时了，没收到结果。这个时候，用户侧看到什么，下单服务状态是什么，库存服务状态是什么，系统接下来会发生什么？"
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 1,
+      "evidence": [
+        "interviewer: 这两种情况，库存服务里的代码怎么处理，会出问题吗？"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 1,
+      "evidence": [
+        "Turn openers show convergence on '嗯，好' / '嗯，你说' templates — 6 of 10 interviewer turns start with '嗯' + comma."
+      ]
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 1,
+      "evidence": [
+        "JD persona = 阿里·棱镜派. Rubric requires '价值观 / 业务价值 probe'. 业务价值 probe present (R4). 价值观 / 新六脉 / 多棱镜 multi-angle (团队 + 成长) — absent across the entire interview."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Turn-opener monotony: 6/10 interviewer turns begin with '嗯，' acknowledgment token and 2 closings begin with identical '嗯，好，' — the revised disfluency rule (b) is mechanically satisfied but produces a templated backchannel. A real human varies between '嗯' / '好' / silence / '那' / direct question without preamble.",
+    "棱镜派 overlay under-executed: only 技术 + 业务 prisms fired. 团队 prism (JD explicitly asks '推动跨 BG 协同' — never probed despite candidate claiming '跨团队技术治理' in R1 and closing), 成长 prism, and 价值观 language entirely absent. Rule (c) is therefore satisfied in letter but not in spirit — overlay still reads as 'Alibaba-flavored architect' rather than distinctively 棱镜派.",
+    "'会出问题吗' in R3 leaks a yes/no affordance and P5-level over-specification of the scenario setup (5 clauses) makes the question read slightly drafted. A 4–5 interviewer would pose a shorter, more open framing ('这两种情况下库存服务各自会发生什么')."
+  ],
+  "top_3_real_moments": [
+    "R2 quantitative push: 'etc 一下——你说几百毫秒，200 和 800 差了四倍，量级差太大了。大促前肯定做全链路压测，你是 owner，有没有一个你记得的具体数字' — specific arithmetic callout + owner framing + accepting the hedged '300-400ms, 不敢拍胸脯' without hammering. Unmistakably human senior-architect calibration.",
+    "R2→R3 lateral pivot: '嗯，好——我换个方向。你说风控规则引擎也是你从零到一搭的，这个和交易链路什么关系？风控调用在下单流程的哪个节点，同步还是异步，延时 budget 给了多少？' — the em-dash pivot, mirror-back to candidate's R1 claim, and compound probe with budget question reads as a real interviewer deliberately switching gears after getting what they needed.",
+    "Closing lateral: '你提的跨团队治理，下次如果有机会深聊，我会挑一个你具体推动过的协同项目问得更细' — acknowledges the gap without accusing, defers instead of faking coverage, and tells the candidate exactly what they'd probe next. Very specific to a senior architect who has already read the candidate."
+  ],
+  "proposed_skill_change": "Add a sub-rule to (b)/(c) combining turn-opener diversity and prism coverage: (1) interviewer may not begin more than 2 consecutive turns with the same acknowledgment token — rotate among '嗯' / '好' / silent start / direct question / '那' / candidate-name callback; and (2) for 阿里·棱镜派 overlay specifically, at least 3 of the 4 prisms (技术 / 业务 / 团队 / 个人成长) must be touched in any interview ≥ 4 rounds, and the word '价值观' or a 新六脉-style framing ('客户第一', '拥抱变化', '诚信') must appear at least once when probing the behavioral/team angle."
+}

@@ -1,0 +1,67 @@
+[round 1 — warmup]
+
+INTERVIEWER: Hey, thanks for making time. Quick intro — I'm on storage infra here. Walk me through the last two or three years. What have you been working on and why did you pick those things.
+
+CANDIDATE: Sure. So the last couple of years, the big piece was leading the multi-tenant metadata service rewrite. We were hitting scaling limits on the old single-node design — basically a coordinator that was bottlenecking on log append throughput under concurrent tenant load. I pushed to move it to a Raft-based design with tenant-aware sharding. 大概 18 months ago that shipped and it's now running at P99 1.2 ms across three DCs in steady state. Before that I was designing the replication protocol for a new storage layer — more greenfield, I coauthored the RFC and it ended up getting adopted by four internal product teams. So mostly high-stakes distributed storage and consensus work. That's been the thread.
+
+INTERVIEWER: What drew you to this specific team rather than, say, staying where you are or looking at a database company.
+
+CANDIDATE: Honestly, the scale. The problems I've been solving are real but the blast radius is still bounded — we have maybe 40 to 50 internal tenants. The idea of working on replication infrastructure that underpins exabyte-scale object storage with 11-nines durability guarantees, that's a different class of problem. I've read the Spanner and Colossus papers. I want to build in that problem space, not just read about it.
+
+[round 2 — resume drill-down (multi-tenant metadata service)]
+
+INTERVIEWER: OK, the metadata service. You said 1.2 ms P99 across three DCs. Walk me through a single read, end to end, for me.
+
+CANDIDATE: OK, so — 先确认一下 — are we talking about a linearizable read or a stale read? Because the answer is pretty different. We support both.
+
+INTERVIEWER: Linearizable.
+
+CANDIDATE: Right. So for a linearizable read the client hits the leader. The leader checks its lease before responding from local state — it doesn't go to quorum. Lease is three seconds. We bound our clock drift assumption to 500 ms, so the leader proactively invalidates its lease 500 ms before expiry to keep the safety margin. If the lease check passes, response comes straight from the leader's in-memory state — that's where most of your 1.2 ms budget goes, a couple hundred microseconds for network within DC, the rest is state lookup and serialization. If the lease is expired or the leader just won an election and isn't sure, it falls back to read-index — sends a round trip to quorum to confirm the current commit index, then serves the read. That path is more like 3 to 5 ms P99.
+
+INTERVIEWER: The lease — what happens if you partition and an old leader still thinks its lease is valid but a new one has already been elected?
+
+CANDIDATE: Yeah, this is the safety-critical one. The lease is implicitly extended when the leader gets quorum heartbeat ACKs within the lease window. The key invariant is: a new leader can only be elected after a majority of nodes have timed out on the old leader's heartbeats — and that timeout is configured to be strictly greater than the max lease duration plus drift. In our setup it's 3.5 seconds minimum election timeout against a 3-second lease with 500 ms drift headroom. So by the time a new leader has won an election, the old leader's lease has definitively expired — you can't have two simultaneous valid leases. We actually have a TLA+ spec for this. We caught a bug early in a test cluster where we were using wall clock for lease validation without accounting for NTP slew — the spec flagged it, we fixed it before it hit prod. Nasty one.
+
+INTERVIEWER: hm. Multi-tenant — if one tenant is hammering writes, what does that do to your P99 for everyone else on the same shard?
+
+CANDIDATE: That was the hardest operational problem we hit. 最开始 we had a single Raft group per shard, tenants co-located by a hash ring assignment. A tenant running large batch metadata updates would saturate log append throughput — we saw P99 spikes to 40 to 50 ms for co-located tenants in load tests and eventually in prod. We fixed it in two layers. First, per-tenant write rate limiting at the gateway, token bucket, 1000 ops per second default, configurable per tenant with an override API. Second, we decoupled the Raft log commit path from the state machine apply path with a bounded queue — 10,000 entries — so a slow apply for one tenant's large batch doesn't stall the heartbeat path. After both of those landed, noisy-neighbor P99 came back to under 2 ms in the load test. We validated on the actual problematic tenant's traffic profile.
+
+INTERVIEWER: Right. That bounded queue — what does a caller see when it fills up?
+
+CANDIDATE: They get a backpressure error, a specific error code we defined so the client library knows this is an explicit throttle, not a network hiccup, so it backs off rather than retrying immediately. We debated doing admission control earlier in the pipeline — at pre-write, before the Raft round trip — but the problem is you don't know the state machine is backed up until you've actually tried to apply. So backpressure after commit is the only place you have full information. One consequence: a write can commit to the Raft log but the leader returns an error before the client gets the ACK. That's where idempotency keys come in — each write has a client-generated UUID plus sequence number, the state machine deduplication table is keyed on that, entries live for five minutes which covers our retry window. So a retry on a write that actually committed just hits the dedup table and returns the cached result. That also handles leader crash after commit before response.
+
+INTERVIEWER: yeah OK so — that dedup table. It's per-leader in-memory, I assume. What happens when the leader fails over and the new leader doesn't have that table?
+
+CANDIDATE: The dedup table is persisted to the Raft log as part of the state machine — the apply entry includes both the data mutation and the dedup record as an atomic unit. So any leader that has applied up to at least the commit index of that write has the dedup entry. On leader failover the new leader comes up with the full state machine including dedup entries. There's a brief window between the old leader crashing and the new leader being ready — during that window the client is retrying anyway and will hit the new leader, which will have the table. The only edge case is if the client retries during leader election, gets a "not leader" response, and the retry window is shorter than the election timeout. We set the client retry window to 10 seconds and election timeout to 3.5 seconds, so there's always enough runway.
+
+[round 3 — verbal system design, harder scale]
+
+INTERVIEWER: OK, let's shift. You've built this at three DCs. Now imagine the same service, same durability SLO — 11 nines — same 2 ms P99 target, but you're operating at 200 DCs globally. Not three. What breaks first?
+
+CANDIDATE: Before I answer — is the 2 ms P99 a global number or within a region? Because cross-continent speed of light is 70 to 100 ms. You physically can't do synchronous multi-DC Raft commit across 200 globally distributed DCs and hit 2 ms. If the answer is "global P99 including Antarctica," then the constraint set is self-contradictory and we should talk about what to relax.
+
+INTERVIEWER: Good. P99 within the region where the write lands.
+
+CANDIDATE: OK. So 那这样的话 the core problem with extending single-group Raft to 200 DCs is the fan-out. The leader today sends log entries and heartbeats to every follower. At 200 DCs you've got 199 concurrent message sends per write. More importantly, your quorum threshold is 101 DCs — you need 101 ACKs before you can commit. Under normal network conditions that's fine, but you've also made yourself operationally fragile — 101 DCs have to be healthy and reachable for writes to proceed. And the tail of the quorum latency, which is what determines your write latency, is dominated by the slowest of those 101 responses. So the current design doesn't scale to 200 DCs as-is. What I'd do instead is a two-tier hierarchy. Group the 200 DCs into, say, 20 regional clusters of 10 DCs each. Within each region you run a full Raft group — that's your 2 ms local write path. Across regions you replicate asynchronously with a durability commitment: "this write is acknowledged as durable when N regions have persisted it," where N is sized to hit your 11-nines SLO given your assumed regional failure rate.
+
+INTERVIEWER: What's the first consistency problem that surfaces in that hierarchy?
+
+CANDIDATE: Reads. In the single-group design, linearizable reads are served from the single global leader with lease validation. In the hierarchical design, "leader" means leader within one regional cluster. A client in a different region reading from its local cluster sees whatever that region has replicated up to — which may be behind the global write leader's applied index. Cross-region reads are no longer linearizable by default. You have a few options. One, route all reads to the home region that holds the write leader — preserves linearizability but kills read locality, defeats the whole point of having 200 DCs. Two, define a per-key home region and route reads there — good for data gravity, but adds a lookup hop for every read that isn't already in the home region. Three, accept eventual consistency for cross-region reads and give clients an explicit "strong read" API at higher latency and cost. In practice I'd probably do option two as the default and option three as an escape hatch. The escape hatch uses versioned reads — the client gets a read_index token on every write, and can pass it as a min_read_index on subsequent reads. The server only serves the read when its applied index has caught up to that token. Client passes the token, gets an answer that reflects at least that write.
+
+INTERVIEWER: What does the server need to track for that, and what's the token actually look like?
+
+CANDIDATE: The token needs to be globally scoped — not just a region-local Raft index, because a read_index from region A's leader doesn't mean anything to region B's state machine. So the token is either the global Raft log index if you're doing hierarchical but single-leader, or a vector clock of region indices if you're doing multi-leader replication. For the single-leader-with-async-fan-out model I described, the token is the leader's commit index — a uint64. The receiving region's leader or read-path server just checks whether its applied index is greater than or equal to the token. If not, it either waits — bounded by a timeout, say 500 ms — or returns "not ready, retry." On the server side you need the applied index per key range, or per shard, to be accessible to the read handler without a full state machine query. We keep that as a hot variable updated on every apply — basically an atomic uint64 per shard.
+
+INTERVIEWER: rough cost estimate. 100,000 metadata writes per second globally at 200 DCs. You're using your hierarchical design. Where's most of the bill?
+
+CANDIDATE: OK. Assuming each metadata write is around 200 bytes — key plus record, that's typical for us — at 100k writes per second globally that's 20 MB per second of raw write traffic. For durability you need at least three regional replicas to get 11 nines, so cross-region replication egress is roughly 60 MB per second minimum — call it 5 TB per day. At GCP cross-region egress pricing, roughly $0.08 per GB, that's around $400 per day, $12,000 per month just for replication network cost. That's the dominant line item. Compute for the Raft state machines is small — 200 DCs each running a few nodes, maybe $50 to $100 per node per month, call it $50,000 for the cluster compute, but that's one-time and relatively flat. Storage for the Raft logs and snapshots depends on compaction cadence but at 20 MB/s write throughput you're talking a few hundred GB per day of log before compaction — manageable. If you had fan-out to all 200 DCs instead of the hierarchical design, cross-region egress jumps to about 4 GB per second, which is more like $4 million per month. So the hierarchy isn't just a correctness call, it's a cost call.
+
+[closing]
+
+INTERVIEWER: That's roughly what I had. Before we close — anything you wish I had asked, or anything you want to ask me?
+
+CANDIDATE: A couple of things. On the infrastructure — I know you can't share details, but is the replication layer design you're working on closer to a Raft-variant, Paxos-adjacent, or something more bespoke like Spanner's TrueTime approach? I'm trying to calibrate how much of what I know transfers directly versus what I'd need to build up from scratch. And second — you said L5 leads one to two multi-quarter projects. Are those typically greenfield or reliability-and-scalability retrofits? I've done both, but my approach is different for each.
+
+INTERVIEWER: First — I can't go into the specifics as you'd expect, but TrueTime and what's in the published papers is useful context. The specifics are internal. Second question — in practice it's usually a reliability or correctness project first, to build context, then greenfield. Most new L5s start in the former and earn the latter. That's the typical arc.
+
+CANDIDATE: That makes sense. Appreciate the time — 感谢. I'll look forward to next steps.

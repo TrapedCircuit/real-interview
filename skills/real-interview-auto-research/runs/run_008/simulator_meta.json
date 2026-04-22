@@ -1,0 +1,10 @@
+{
+  "run_id": "run_008",
+  "persona_used": "Staff Architect (Google-flavored, no China overlay)",
+  "language": "en",
+  "candidate_id": "C7-staff-strong",
+  "jd_id": "J2-google-l5-infra-en",
+  "total_rounds": 3,
+  "total_utterances": 26,
+  "interviewer_self_notes": "Calibrated up twice in round 2 — both on the TLA+ spec story and on the dedup-failover edge case. Candidate caught the incoherent constraint in round 3 before touching the design. That move alone is a Strong Hire signal at L5. Coverage gaps: no runtime internals probe ran (time budget), no explicit RFC ownership story drilled. Both are recommend-as-follow-up, not confirmed weaknesses. If this is a phone screen, next round should be: (1) a coding round in Go or C++ with explicit concurrency, and (2) a behavioral round focused on cross-team design leadership."
+}

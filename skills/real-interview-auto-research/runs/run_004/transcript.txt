@@ -1,0 +1,104 @@
+[round 1 — warmup]
+
+interviewer: OK, good to connect. Walk me through where you've been focusing the last two or three years — what you chose to work on, and why. The internal story, not the resume version.
+
+candidate: Sure. So I've been at Orbital Systems for about four years. The first two were mostly platform work — K8s operators, cluster lifecycle, the usual. The two things I'm most proud of more recently are a service mesh sidecar I built in Rust, and a multi-region config store I led the design on. The sidecar started because we were seeing p99 latency inflated by Envoy in the hot path — the overhead was real and we wanted to own it. The config store came later, different problem: we needed config values available in every region without paying a consensus round trip per read. So I spent roughly 18 months on those two back-to-back.
+
+interviewer: You said "config values available in every region without consensus" — what were you willing to give up to get that?
+
+candidate: We were willing to accept eventual consistency for the config values. Reads could be stale by a few seconds — that was acceptable for feature flags and service-level settings. What we couldn't tolerate was a region being completely unavailable for reads when it was partitioned from the primary. So we chose availability over strong consistency. CP was a non-starter.
+
+[round 2 — resume drill-down on the CRDT config store]
+
+interviewer: Walk me through the data model. CRDTs is the right word, but which ones?
+
+candidate: The core was a map of string keys to versioned values. For the leaf values we used a last-write-wins register with a hybrid logical clock for ordering rather than wall time. Then the namespace structure — which keys are valid, which services own which prefix — was separate. We used an OR-Set there because we needed add and remove operations on keys to commute. So in practice it was two CRDTs layered: an LWW register under an OR-Set map.
+
+interviewer: Why HLC over vector clocks for the LWW register? And what happens when two nodes write the same key within the same HLC tick?
+
+candidate: We considered vector clocks. The problem was that vector clocks need a closed world — you have to track per-node state for every participant, and our region membership was dynamic. Adding or removing a region endpoint made that painful. HLC gives you a total order compatible with physical time without that closed-world assumption, which was a better fit. For tie-breaking within the same tick — if two nodes write within the same millisecond, we fall back to lexicographic comparison of the node ID. It's a deterministic tiebreak, not a semantically meaningful one. We documented that explicitly and told clients not to write the same key more than once per 10 milliseconds, which in practice made collisions essentially never happen.
+
+interviewer: What was the anti-entropy protocol? And what convergence time did you actually measure?
+
+candidate: Gossip-based. Each node pushes its Merkle tree digest to a random peer every 500 milliseconds. If they disagree on a subtree, the recipient requests the delta for that subtree. Under normal conditions, P99 convergence across three regions was under two seconds. P50 was under a second. We measured it with a synthetic canary — inject a write, observe when all read replicas reflected it, continuously. Under a 30-second partition, which we tested in staging, convergence was within five seconds of healing. That was within our SLO.
+
+interviewer: What was the Merkle tree fan-out?
+
+candidate: 16-ary, depth four. So 65,000 buckets, which was massively over-provisioned for our key count — we had maybe a few hundred config keys. In hindsight I'd have used depth two, accepted slightly larger delta payloads. The depth-four design was early-days caution that we never needed.
+
+[round 3 — internals and coding]
+
+interviewer: Let's shift to the sidecar. 40 milliseconds to 12 at p99. Walk me through how you found where those 28 milliseconds were going.
+
+candidate: First pass was a flamegraph — perf on Linux, converted to flamegraph. That ruled out CPU contention fast. The sidecar wasn't compute-bound. The real signal came from tokio-console, which gives you async task-level visibility — poll durations, which tasks are starving. What I found was that the routing logic was holding a std::sync::RwLock across what should have been a fast hash table lookup. Under moderate concurrency, the lock queue was building up and that's where the 28 milliseconds was hiding.
+
+interviewer: So std::sync::RwLock in an async context — what's the actual problem beyond the futex contention you mentioned?
+
+candidate: The deeper issue is that std::sync::RwLock is a blocking primitive. If a task holds it and the runtime needs to yield that task for any reason — or the task does something that causes it to yield — you're blocking the OS thread underneath for the duration. In Tokio's multi-thread executor that means you can stall an entire thread in the pool while other tasks queue up waiting to run on it. The contention I saw was a symptom of that: tasks were holding the lock, the thread stalled, the lock wasn't released for longer than expected. Fix was tokio::sync::RwLock, which is async-aware — holding the guard across a yield point is fine because the release is tied to the task's state machine, not the OS thread.
+
+interviewer: Give me a concrete case where tokio::sync::RwLock is actually the wrong choice, even in async code.
+
+candidate: Hm. If you have a hot path, basically uncontended, short critical sections — tokio::sync::RwLock has real overhead. It allocates a waker list, integrates with the runtime, more bookkeeping than you need. In that case you're better off with std::sync::RwLock and just scoping it tightly: take the lock, copy what you need, release it, then do the async work with the copy. So the question is always whether the critical section could span a yield point and how much actual contention you're seeing. If neither is true, the std version is cheaper.
+
+interviewer: OK. I want you to write a concurrent write-through cache in Rust — pseudo-syntax is fine, but be explicit about types. The API is get and put, both async. Writes go to cache and also persist to a storage backend. Multiple concurrent puts to the same key should serialize — last write wins by arrival order at the cache layer. No eviction needed. Type signature first, then implementation.
+
+candidate: Quick clarification — write-through meaning put shouldn't return until the backend confirms? Or write-back where we return after the cache update and persist async?
+
+interviewer: Write-through. Put blocks until backend confirms.
+
+candidate: Got it. So —
+
+struct WriteThruCache<V, B: StorageBackend<V>> {
+    key_locks: DashMap<String, Arc<tokio::sync::Mutex<()>>>,
+    cache: DashMap<String, V>,
+    backend: Arc<B>,
+}
+
+For get — just a DashMap read, no lock needed:
+
+async fn get(&self, key: &str) -> Option<V> where V: Clone {
+    self.cache.get(key).map(|v| v.clone())
+}
+
+For put:
+
+async fn put(&self, key: String, value: V) -> Result<()> {
+    let lock = self.key_locks
+        .entry(key.clone())
+        .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+        .clone();
+    let _guard = lock.lock().await;
+    self.backend.write(&key, &value).await?;
+    self.cache.insert(key, value);
+    Ok(())
+}
+
+Lock order is: acquire per-key mutex, write to backend, then update cache. The tokio Mutex means we don't block threads while waiting on the backend.
+
+interviewer: Two things. Is DashMap Send plus Sync here? And walk me through what happens if the task panics after the backend write but before the cache update. What does a subsequent reader see?
+
+candidate: On Send plus Sync — DashMap implements both when the value type is Send plus Sync, so that holds as long as V is Send plus Sync. I should've put that bound on the struct, that's a gap.
+
+On the panic scenario — the backend has the new value, cache still has the old one. Subsequent reads return stale data until the key is written again or you have a fallthrough path. That's a real consistency hole. The naive fix is to reverse the order — update cache first, then write backend — but then you have the opposite problem: a reader sees the new value in cache while the backend write is still in flight or failed. For strong consistency you'd want to mark the cache entry as "pending" and have readers treat it as uncommitted until the backend confirms. Something like wrapping the value in an enum with a Pending variant and a Committed variant. Gets complicated fast. For many use cases the original order is acceptable if you have a cache miss fallthrough to the backend, so a stale cache eventually self-corrects on the next miss.
+
+[round 4 — JD alignment]
+
+interviewer: This role is the write path and replication layer for Google Cloud Storage — exabyte scale, 40-plus regions, 11 nines durability. Where does your experience translate and where does it stop?
+
+candidate: The anti-entropy reasoning, HLC work, thinking about what's observable during a network split — that translates. The failure mode analysis from the CRDT store carries over even though our scale was much smaller — a few thousand keys, three regions. The RwLock profiling and hot-path analysis is relevant for any write path work.
+
+Where it stops: I haven't operated at exabyte scale, and 11 nines is a qualitatively different class of problem. At that point you're into erasure coding schemes, correlated failure domain analysis, cross-region replication fidelity under realistic failure budgets. I've read the Colossus and Spanner papers but reading is not the same as operating. I'd also flag — this JD is primarily C++ and Go. My primary is Rust and Go. I'm confident in Go. C++ at the scale and complexity of a GCS codebase would need ramp-up time. I want to be honest about that.
+
+[closing]
+
+interviewer: Fair. The on-call rewrite — cut pages by 60%. What was the largest class of alerts you eliminated?
+
+candidate: The biggest bucket was false-positive pod restarts. We were alerting on raw restart counts with no context about why the restart happened — which fires constantly under normal autoscaling and rolling updates. We reclassified to only alert if the pod was in a crash loop — three or more restarts in under five minutes — and if the pod was in a serving path. That was probably 40 points of the 60 percent reduction. The rest was latency alerts with stale baselines. We added rolling-window threshold recomputation and cross-correlated with request volume so a latency spike at 3 AM with near-zero traffic wouldn't page.
+
+interviewer: What risk did you introduce by tightening the crash loop threshold? What could you miss?
+
+candidate: A slow crashloop — something that restarts every 10 or 15 minutes over several hours. The burst detector misses it. We addressed that with a second alert: if a pod accumulates more than N restarts in a 2-hour window, page, even if the burst rate looks calm. Two-layer: fast burst detector and slow accumulation detector. We actually missed one incident the month after rollout — a pod restarting every 15 minutes, burst detector didn't fire, accumulation detector had a config error and was silently broken. We caught it in a routine health review. That went into a postmortem and we added a synthetic canary that validates both alert paths run daily.
+
+interviewer: Questions for me?
+
+candidate: Yeah — the write path and replication layer you own, how much of the actual 11-nines durability guarantee lives in your layer versus being delegated down to something like Colossus? I'm trying to understand where the interesting distributed systems problems actually are day-to-day on your team.

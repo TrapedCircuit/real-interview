@@ -1,0 +1,10 @@
+{
+  "run_id": "run_004",
+  "persona_used": "Principal Engineer (Google-flavored, no China overlay) — Socratic, depth-first, metrics-demanding, neutral-to-tough tone",
+  "language": "en",
+  "candidate_id": "C6-senior-solid",
+  "jd_id": "J2-google-l5-infra-en",
+  "total_rounds": 4,
+  "total_utterances": 24,
+  "interviewer_self_notes": "Candidate held up across 4-rung follow-up ladders on CRDTs, tokio internals, and cache design. The C++ gap and scale gap are real but well-calibrated by the candidate themselves — no deception observed. Main unforced error was failure to enumerate the panic-scenario consistency hole proactively in the coding round. The CRDT design answers are above-average for L5; the candidate has genuine production ownership, not resume-padding depth. Lean Hire is the right call; a Go-heavy team or a team willing to invest in C++ ramp-up would likely move to Hire."
+}

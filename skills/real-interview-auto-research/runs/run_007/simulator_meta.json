@@ -1,0 +1,10 @@
+{
+  "run_id": "run_007",
+  "persona_used": "Tech Lead (Meta product-flavored: be-direct, move-fast, focus-on-long-term-impact)",
+  "language": "en",
+  "candidate_id": "C4-mid-broad-shallow",
+  "jd_id": "J4-meta-senior-frontend-en",
+  "total_rounds": 3,
+  "total_utterances": 24,
+  "interviewer_self_notes": "Candidate is a competent mid-level JS engineer. Surface fluency is real. The checkout rewrite is the right pick for a drill-down and confirmed the over-claim: technical execution was real, but product outcomes were primarily PM/design driven and candidate could not separate them without prompting. React reconciliation gap surfaced immediately under first follow-up — React.memo + context confusion is a common E4-ceiling tell. Relay is a complete gap which is close to disqualifying for this specific JD. Coding round was above-average for the population in terms of correctness but below E5 bar in depth — the hook was correct only after one probe, not proactively. The behavioral story (pagination failure) was the strongest part of the session: honest, specific, had a real root cause and a real fix. If this candidate spent 60 days on Relay and browser rendering depth they might be competitive for E4; E5 gap is wider than that."
+}

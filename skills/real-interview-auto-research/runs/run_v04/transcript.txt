@@ -1,0 +1,79 @@
+JORDAN: Hey Alex, thanks for hopping on. I'm Jordan — I've been here since month two, so about fourteen months now. Hm, I'm going to skip the boilerplate intro stuff, we can do that async. What I actually want to start with is: you saw the JD, we're 18 people, Rust codebase, no real process yet. What pulled you toward this role specifically? Because it reads like a pretty big jump from where you are.
+
+ALEX: Yeah, so — honestly, it's the problem space more than anything. I've been doing backend Python at my current job, billing pipelines, API work, and I've been feeling this pull toward getting closer to the infrastructure layer. The LLM inference stuff is where I think a lot of the interesting systems problems are going to live for the next few years. I'll be upfront — I haven't written Rust professionally. I've gone through chunks of the Book on my own, done some Rustlings, but that's it. So I know that's a gap.
+
+JORDAN: OK so I appreciate you naming it upfront — yeah, we'll get to the Rust thing. But hm, what's actually more interesting to me right now is what you've shipped. You've got this billing reconciliation job on your resume — twelve edge cases per month, you said. Walk me through what that system actually does. What's the input, what's the output, and what's the thing that could go wrong if you got it wrong?
+
+ALEX: Sure. So we have a SaaS billing system where customers get charged based on usage, and there are cases where our internal usage records don't match what Stripe actually processed. The job runs nightly, pulls records from Postgres, compares them against the Stripe API responses, and flags or auto-corrects the discrepancies. The twelve cases — those are things like duplicate charges that came from network retries, customers hitting a plan limit where the rounding was slightly off, and a handful of cases where a subscription update and a charge landed within the same second and we ended up reading stale subscription state.
+
+JORDAN: Hm — that last one, the subscription update and the charge arriving at the same time. Walk me through what your job actually sees in that case. Like, concretely, what does the output look like when it goes wrong?
+
+ALEX: Yeah so — the job reads the subscription state as "active on plan A" but the charge actually went through at "plan B" because the subscription updated about half a second before the charge event hit our database. So we'd flag it as a discrepancy even though the charge was correct. It was a false positive. In the early version we were auto-correcting everything, and in this specific case we actually issued a refund via Stripe that shouldn't have happened. After that incident I added a time-window check — if the subscription update timestamp and the charge timestamp are within five seconds of each other, we treat it as a potential state transition and queue it for manual review instead of auto-correcting.
+
+JORDAN: OK so that five-second window — how did you land on five seconds? And wait, back up — you said "I added." Was that design decision yours or were you implementing someone else's spec?
+
+ALEX: That one was mine, yeah. I proposed it after the refund incident. The five seconds came from going back through our transaction logs and seeing that the longest observed gap between a Stripe webhook and our Postgres write was about 3.2 seconds. I picked five as a buffer. Hm, looking back I probably should have been more rigorous — like, looked at the p99 of that delay across a couple months rather than just the max I happened to find. But I went with five and it held up.
+
+JORDAN: And did you go back and actually measure p99 after the fact?
+
+ALEX: I did not, no. I'm not proud of that. It went in as five seconds and it stayed there.
+
+JORDAN: OK — and here's a different angle on the same system. Your job runs at midnight and let's say there are fifty of those time-window cases sitting in the manual review queue. Nobody touches them for three days. What happens?
+
+ALEX: Hm — honestly that's a gap in the current design. We have a Slack alert that fires if something sits in the queue for more than 24 hours, but there's no automatic escalation or resolution path after that. If the on-call engineer ignores it, it just stays. We talked about adding an auto-expiry policy — like after 72 hours, assume the discrepancy is stale and close it — but we never shipped that.
+
+JORDAN: OK so let me pivot because there's a direct analog here to what we're building. We've got inference requests coming in from API clients, each client is authenticated — and you actually implemented an OAuth2 token refresh flow, right? — so think of each caller as an OAuth2 client, and each one has a quota on how many model calls they get per hour. Similar problem shape to your billing dedup: you're deciding which thing to process and in what order, but real-time instead of nightly. I want you to write me a Python function right here. Call it `get_next_request`. Input is a list of request dicts — each has `client_id`, `arrived_at` as a float Unix timestamp, and `priority`, which is either the string "high" or "normal". Output is a single dict, the request you'd serve next. The rule is: high priority goes first. But if a single `client_id` has more than three requests in the list, their fourth and beyond should yield to other clients even if they're high priority. No client should be completely starved out either. Walk me through your thinking before you write anything.
+
+ALEX: OK so — let me think out loud. High priority first, that's a straightforward sort. The tricky part is the per-client cap: once a client has three requests in the list, their fourth shouldn't jump to the front even if it's high priority. So I need to count requests per client, and for anyone over three I'd demote those extra requests. Then among the non-demoted requests, sort by priority descending, arrived_at ascending, and return the first one. One question — if every client in the queue has more than three requests, which almost certainly never happens in practice but I want to handle it — should I fall back to just the earliest high-priority one regardless of the cap, or do you want me to pick an arbitrary one?
+
+JORDAN: Fall back to the earliest arrived, regardless of cap. Go ahead.
+
+ALEX: OK.
+
+def get_next_request(queue):
+    if not queue:
+        return None
+
+    seen_per_client = {}
+    eligible = []
+    for req in sorted(queue, key=lambda r: r["arrived_at"]):
+        cid = req["client_id"]
+        seen_per_client[cid] = seen_per_client.get(cid, 0) + 1
+        if seen_per_client[cid] <= 3:
+            eligible.append(req)
+
+    if not eligible:
+        return min(queue, key=lambda r: r["arrived_at"])
+
+    eligible.sort(key=lambda r: (0 if r["priority"] == "high" else 1, r["arrived_at"]))
+    return eligible[0]
+
+Hm, I'm sorting the queue by arrived_at before building seen_per_client to make sure I'm counting the first three chronologically, not arbitrarily. And the fallback now returns the earliest-arrived rather than queue index zero, which was a bug in my first mental draft.
+
+JORDAN: OK so let me trace one case. Five requests, all from the same client_id, all high priority, arrived in order one through five. What does this return?
+
+ALEX: So sorted by arrived_at, requests one, two, three go into eligible. Four and five don't. eligible has three requests all high priority, I sort by arrived_at ascending, I return request number one. Yeah, that works correctly.
+
+JORDAN: Hm — and what's the complexity if the queue has ten thousand pending requests?
+
+ALEX: The sort at the top is O(n log n). The eligible build is O(n). The final sort on eligible is also O(n log n) in the worst case. So overall O(n log n), memory O(n). For ten thousand that's fine. If this were being called in a hot loop on millions of requests every second, I'd probably want to maintain a pre-sorted structure outside the function rather than re-sorting on every call. But as a single invocation it's reasonable.
+
+JORDAN: OK. Let's zoom out. At a high level — we've got this routing layer, requests come in authenticated, we've got a pool of GPU workers. Some workers have a large model loaded, some have a small fast model loaded. A request specifies which model it wants. Hm, just talk me through: what are the failure modes in that routing decision that you'd be most worried about, and how would you handle them?
+
+ALEX: OK so the first thing I'd want to know is what the router's source of truth is for worker state — like, how does it know which workers are available and what they currently have loaded. That state can get stale. So one failure mode is you route a request to a worker that looks available but has actually gone down or is saturated. For that I'd want some kind of health signal coming back from workers on a short interval, and a retry path if the assignment fails. The scarier failure mode to me is — I don't know a ton about GPU serving but I'd imagine if you send a large-model request to a worker that currently has the small model in memory, there's some expensive reload cost. That seems like it would show up as latency spikes that are hard to attribute. I'd want to track time-from-assignment to first token per worker and correlate it with what was loaded on that worker at assignment time, so you can catch that pattern. I honestly don't know what the standard tooling is for that in a Rust and Kubernetes environment — at my job we use Datadog with custom Python metrics, but I'd have to learn the equivalent here.
+
+JORDAN: Yeah, the model loading problem is very real — we're talking seconds to minutes depending on size. So if your routing layer makes a bad assignment and sends a large-model request to a worker that has the small model loaded, what does the end user see, and what does the runbook look like for the person on call?
+
+ALEX: The user sees high latency — like, way outside whatever the normal response time is for that model size. For the on-call person, if I've instrumented it like I described, they'd see a spike in time-to-first-token correlated with a specific worker, and they'd be able to pull the assignment log to see what model was loaded at routing time versus what was requested. The remediation is probably to drain requests from that worker, let it finish the reload, and then re-enable it. Hm, I'm guessing a bit here — I haven't actually debugged GPU serving issues before, so I'm reasoning from the observability principles I know rather than from experience with this specific thing.
+
+JORDAN: OK. Let me ask you something different. You mentioned earlier the incident where the auto-correction reversed a legitimate charge. Take me through the actual sequence of events — like, how did you find out, and what did you do next?
+
+ALEX: Yeah so — it was a Friday evening, I had just shipped an update to the reconciliation logic to handle subscription downgrades better. Turned out there was a case I hadn't covered: if a customer downgraded and then immediately had a charge, we'd see the charge as coming from the old plan, mark it as an overcharge, and the auto-correction would issue a refund via Stripe. The customer actually emailed in happy about it, which is how we caught it — the customer service team flagged it to engineering. We saw it the next morning, about fifteen hours after deploy. The fix was the time-window check I described. What I missed was that I tested the downgrade case in isolation but not the downgrade-then-immediate-charge combination. After that I started writing integration tests that specifically combine state transitions with charge events back to back.
+
+JORDAN: Hm, fifteen hours — deploy was when, roughly?
+
+ALEX: Friday around six PM, caught it Saturday morning around nine. Nobody was watching the logs Friday night.
+
+JORDAN: OK. Last thing — and I want to be straight with you because you've been straight with me. This role is really expecting someone who can own a Rust codebase on day one and think about distributed systems at a level that you maybe haven't had to yet. Multi-region consistency, GPU scheduling, model lifecycle. What's your honest read on the gap and how would you close it if we gave you the shot?
+
+ALEX: Hm, yeah — the gap is real and I'm not going to pretend otherwise. On Rust, I have the syntax and some of the ownership model in my head but I haven't shipped anything production in it. On distributed systems, my entire background is single-region Postgres with a read replica — I haven't dealt with multi-region consistency. And on the GPU serving side, I basically know zero except what I've read in the vLLM docs recently. The honest version of how I'd close it is: take real ownership of something concrete, even something small, and learn from people who've done this. I think I'd ramp faster at 18 people than I would somewhere bigger. But I won't bullshit you — it's a large jump and it would probably take me two or three months to be genuinely productive on the hard parts of the codebase.

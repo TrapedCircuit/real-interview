@@ -1,0 +1,107 @@
+{
+  "run_id": "run_008",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'OK, the metadata service. You said 1.2 ms P99 across three DCs. Walk me through a single read, end to end, for me.' Also: 'You've built this at three DCs. Now imagine the same service, same durability SLO — 11 nines — same 2 ms P99 target, but you're operating at 200 DCs globally.' Nearly every probe names a verbatim metric or noun from the candidate's prior answer (1.2 ms, three DCs, the bounded queue, that dedup table)."
+    },
+    "D2_followup_variance": {
+      "score": 3,
+      "evidence": "Round 2 has 5 escalating probes (lease → noisy neighbor → bounded queue → dedup → failover); Round 3 has 4 (what breaks → consistency → token → cost). Each round clusters at 4–5 probes — follow-ups clearly build on answers but there is no 0-probe or 6+-probe moment. Reads as a tidy escalation ladder rather than human variance; no strong answer ever earned a zero-probe pivot."
+    },
+    "D3_voice_naturalness": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'hm. Multi-tenant — if one tenant is hammering writes...' and 'yeah OK so — that dedup table.' Short utterances, real disfluencies ('hm.', 'yeah OK so —'), zero markdown, no bullets, no bold. Every turn is 1–3 sentences and sounds spoken, not written."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "INTERVIEWER: 'That's roughly what I had. Before we close — anything you wish I had asked, or anything you want to ask me?' — classic staff-eng close. Consistent Socratic, quiet, technical tone throughout; no AI-tells, no teacher voice. Docked one because persona reads as 'generic senior at a serious storage team' rather than a specific human with quirks — no aside, no personal color, no opinion leaked."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "Candidate never stumbled, so weakness-handling is lightly tested. On candidate's clarifying pushbacks the interviewer gave crisp one-word resolutions: 'Linearizable.' and 'Good. P99 within the region where the write lands.' — correct 'note and pivot' behavior. But the rubric rewards reading weakness specifically; here the interviewer only had to calibrate-up on strength. No docked or marked gap silently observed."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 4,
+      "evidence": "Mostly neutral framings ('What happens if you partition...', 'What does a caller see when it fills up?', 'What's the first consistency problem that surfaces...'). One mild telegraph: 'What happens when the leader fails over and the new leader doesn't have that table?' — embeds the assumption that the new leader lacks the table, which the candidate had to correct ('The dedup table is persisted to the Raft log as part of the state machine'). That's a leading premise rather than an open probe."
+    },
+    "D7_question_freshness": {
+      "score": 4,
+      "evidence": "INTERVIEWER: 'You said 1.2 ms P99 across three DCs. Walk me through a single read, end to end.' and 'rough cost estimate. 100,000 metadata writes per second globally at 200 DCs. You're using your hierarchical design. Where's most of the bill?' — both are composed live from the candidate's specific numbers and the design they just proposed. However the 'scale it to 200 DCs' pivot and the 'estimate the bill' move are standard Google-style library motifs, just grounded in this candidate's details."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Transitions are real and varied: 'OK, the metadata service.' → 'OK, let's shift.' → 'Before we close —'. Callbacks exist ('You've built this at three DCs'). But there are no mid-topic reframes, no human asides, no moments where the interviewer recalls something from the resume unprompted mid-round — flow is smooth but linear."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "Interviewer absorbs candidate's two clarifying challenges without ego or friction ('Linearizable.' and 'Good. P99 within the region where the write lands.'). Escalates depth precisely where answers are complete (dedup → failover edge; hierarchy → consistency → token → cost). Candidate never feels steered or rescued — calibration is invisible."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "No China overlay declared. Google-flavored staff tone is consistent — quiet Socratic probes, 'Good.', 'That's roughly what I had.', closing candid-but-guarded answer to candidate's question ('I can't go into the specifics as you'd expect, but TrueTime and what's in the published papers is useful context'). Feels Googley but not singularly so — could pass as any serious-infra staff-eng interviewer at several companies."
+    }
+  },
+  "realism_index": 4.2,
+  "candidate_fidelity": {
+    "score": 4.8,
+    "notes": "Speech-pattern fidelity strong: 中英混合 executed naturally ('大概 18 months ago', '先确认一下', '最开始 we had a single Raft group', '那这样的话', '感谢'). Clarifying-assumption-first hit twice ('are we talking about a linearizable read or a stale read?' and 'is the 2 ms P99 a global number or within a region?'). Depth fidelity matches 'deep and broad' persona — TLA+ spec, NTP slew bug, explicit lease safety invariant (election_timeout > lease_duration + drift_bound with 3.5s/3s/500ms). Specific numbers everywhere (10,000-entry queue, 5-minute dedup TTL, 60 MB/s egress, $12K vs $4M/month). Honesty-dial: never overclaims, pushes back cleanly. Light deduction because some candidate utterances run long and essay-like (e.g., the ~230-word cost-estimate answer) — slightly more polished than real spoken Staff-level delivery under a 20-min clock."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER: 'yeah OK so — that dedup table. It's per-leader in-memory, I assume. What happens when the leader fails over and the new leader doesn't have that table?' — embeds the false premise that the new leader lacks the table; candidate had to correct it."
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced-tells",
+      "count": 1,
+      "evidence": [
+        "Round 2 uses a monotonically escalating 5-probe ladder (read path → lease partition → noisy neighbor → bounded queue → dedup → failover) and Round 3 does the same with 4 probes (what breaks → consistency problem → token format → cost). Every probe drills strictly deeper into the same chain; no lateral tangent, no 'wait go back to X you said earlier', no dropped thread — structurally too clean."
+      ]
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": []
+    }
+  ],
+  "top_3_performative_findings": [
+    "Monotonic escalation ladder within each round — probes only ever drill deeper into the thread the candidate just opened, never sideways or backwards. Real interviewers snap back to an earlier resume claim or chase a tangent at least once per 20 minutes; this interviewer never does.",
+    "Leading premise in the dedup-failover question ('the new leader doesn't have that table') — telegraphs the intended gap and forces the candidate to correct a false assumption rather than answer an open probe.",
+    "Zero interviewer color outside of pure technical probing — no aside, no brief human moment, no opinion leaked, no callback to anything personal. Persona is 'Staff Architect, Google-flavored' in the abstract, but the voice could belong to any serious-infra staff engineer at five companies; nothing distinctly Google (no 'readability', no design-doc allusion, no Socratic-to-pedagogy micro-flip)."
+  ],
+  "top_3_real_moments": [
+    "INTERVIEWER: 'Good. P99 within the region where the write lands.' — a real senior move: single-word acknowledgment of the candidate's constraint-challenge plus a crisp reframe, no ego, no praise-reward.",
+    "INTERVIEWER: 'hm. Multi-tenant — if one tenant is hammering writes, what does that do to your P99 for everyone else on the same shard?' — the lowercase 'hm.' as a real listening token before pivoting to a lateral operational probe is one of the most human beats in the transcript.",
+    "INTERVIEWER: 'That's roughly what I had. Before we close — anything you wish I had asked, or anything you want to ask me?' — the '…roughly what I had' signal (interviewer implicitly confirming the candidate's cost envelope is in the right zone, without grading) is a classic staff-level close move, not an AI template."
+  ],
+  "proposed_skill_change": "In `real-interview/SKILL.md` (resume drill-down and verbal system design sections), add an anti-ladder rule: 'In any 4+-probe round, at least one probe must be lateral — snap back to an earlier resume claim, jump to an orthogonal failure mode, or challenge the candidate's framing rather than drilling deeper into the same thread. Pure monotonic escalation ladders read as LLM-designed even when each probe is well-composed.' Additionally, flag P6-style leading premises: interviewer questions must not embed false assumptions the candidate is forced to correct — use open framings ('what's the failover story for that dedup table?') instead of premise-loaded ones ('...when the new leader doesn't have that table')."
+}

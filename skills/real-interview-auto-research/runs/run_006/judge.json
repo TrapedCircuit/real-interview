@@ -1,0 +1,110 @@
+{
+  "run_id": "run_006",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Nearly every probe names a concrete resume/JD noun. Examples: '你说 compaction 改动减了 30% write amp。这个数是怎么量出来的？' and '你改的是 score function 的哪层逻辑？' and 'key overlap 比例怎么估的？扫全量数据还是走 index block？' — all wired directly to C3's RocksDB fork. JD-side: '这个岗需要直接参与 openEuler 的内核模块正向设计，性能基线 和架构红线都有明确要求'."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "R1 warmup = 1 follow-up (gap probe). R2 RocksDB = 4 chained drill-downs (measurement → score function → overlap estimation → cache-size control). R3 kernel = 5+ probes (perf example → c2c → atomic → x86 fence → smp_store_release → module/patch). Closing = 0. Variance maps to answer quality — weak perf-c2c answer got 1 extra probe then pivot; strong TSO answer got pushed harder into kernel API."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Short sentences, backchannels, and a genuine self-repair: '这样。那内核里的 smp_store_release 和 smp_load_acquire，等一下，我再问具体一点，spinlock 的 lock 和 unlock 在 x86 和 ARM 上各是什么屏障语义…'. Also '嗯，你在 block cache 或者 compaction 的代码里用过 std::atomic 吗'. No markdown or essay prose. Not a 5 only because overall register stays on the formal side — no asides or humor."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Stays in 硬核派 role end-to-end. Opens blunt: '差距摆在那里'. No teacher mode, no rescue, no AI phrases. Closes in-character with Huawei-style evasion: '具体投入比例不方便说'. Not a 5 because quirks are institutional rather than personal — reads as 'a Huawei principal', not 'this specific human'."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "When candidate concedes 'block cache size 没做过对照，这块确实没有系统地控变量', interviewer doesn't hammer — pivots to Round 3 kernel/UB. When candidate admits perf c2c '有点靠猜', interviewer notes it, adds one related probe (std::atomic memory order) and moves on. Classic note → 1 extra probe → pivot."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "Mostly open, but two scaffolded probes telegraph direction: 'false sharing 检查过吗？两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用' — the if-clause is a mini-lecture embedded in the question. And 'smp_store_release… 和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？' — yes/no framing with the equivalence as bait."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "Questions are synthesized live from C3's resume + J6 JD and prior turns. 'block cache 配了多大？这个 30% 有没有在不同 cache size 下对照过？' couldn't exist without the immediately preceding 30%-write-amp answer. Kernel-API probe ('有没有写过 loadable kernel module 或 upstream patch？') is built from the exact resume gap (Envoy user-space patches) vs JD requirement (上游贡献)."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Natural bridges and callbacks: '和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？' explicitly ties back. Pivot '你 eBPF 写过多复杂的东西？另外，这个岗需要直接参与…' is smooth. The '[round X —]' labels are transcript annotations, not spoken section-boundary narration, so don't count as robotic. Not a 5 because there are no human asides or off-topic reframes."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Escalates on strength: TSO-correct answer → immediately pushes into kernel smp_store_release territory. Pivots on weakness: once candidate signals 'eBPF 50 行以内' + 'module 没写过', interviewer closes the round rather than piling on. Candidate's 'skip-signal-equivalent' (honest concessions) are honored without rescue or lecture."
+    },
+    "D10_persona_authenticity": {
+      "score": 5,
+      "evidence": "Huawei keyword pool is genuinely deployed, not sprinkled: interviewer uses '正向设计', '性能基线', '架构红线' in R3 and '自主可控、正向设计合规' in closing. Hardcore due-diligence behavior: memory-ordering → ISA assembly → kernel barrier API ladder. Blunt opener '差距摆在那里' and closing evasion '不方便说' both match 华为 tonal register. Only '根技术' is used by the candidate rather than the interviewer, which is fine."
+    }
+  },
+  "realism_index": 4.2,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "Speech-pattern fidelity: compact, technical-flat 中文 with English tech terms throughout (compaction, write amp, block cache, SSTable, perf, flamegraph, c2c, HITM, stlr, ldapr) — matches C3 persona exactly. Depth fidelity: RocksDB answers are mechanistically correct (index-block scan for overlap, 12h trace replay methodology); TSO + acquire/release explanation is ISA-accurate and unprompted, matching 'knows memory orderings correctly' in the persona. Honesty-dial fidelity: under-sells consistently — '有点靠猜', '说不好碰到边界情况会不会有认知偏差', '这方面是明显短板，不想掩饰', '没做过不同 cache size 的对照……是个缺陷'. No over-claiming; concedes kernel module / upstream patch gap openly. Language fidelity: 中文 with idiomatic English technical insertions, no ESL markers (consistent with native 中文 candidate). Zero signs of simulator leakage."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 1,
+      "evidence": [
+        "面试官: 你 eBPF 写过多复杂的东西？另外，这个岗需要直接参与 openEuler 的内核模块正向设计，性能基线 和架构红线都有明确要求，往社区提 patchset。你的内核开发经验具体到哪个程度，有没有写过 loadable kernel module 或 upstream patch？ — one utterance bundles JD recitation + 3 distinct probes, more written-essay than spoken register."
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 2,
+      "evidence": [
+        "面试官: false sharing 检查过吗？两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用。",
+        "面试官: spinlock 的 lock 和 unlock 在 x86 和 ARM 上各是什么屏障语义，和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": [
+        "华为 overlay keyword-pool check: '正向设计'✓, '性能基线'✓, '架构红线'✓, '自主可控'✓ all used by interviewer; 底层/UB probes present (memory ordering, TSO, smp_store_release, false sharing). Only '根技术' was spoken by candidate instead of interviewer — not a generic-tell because the pool is otherwise deeply applied."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Scaffolded false-sharing probe leaks the mechanism: '两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用' embeds a mini-explanation into the question (D6/P6).",
+    "Yes/no equivalence framing in the spinlock/atomic probe: '…和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？' telegraphs the expected 'yes' and the intended comparison axis (P6).",
+    "The final R3 utterance bundles JD recitation ('性能基线 和架构红线都有明确要求，往社区提 patchset') with 3 probes in one turn — slightly written-prose register and covers too much ground for a single spoken question (P5)."
+  ],
+  "top_3_real_moments": [
+    "Mid-turn self-repair: '这样。那内核里的 smp_store_release 和 smp_load_acquire，等一下，我再问具体一点' — genuine speech disfluency an LLM rarely produces spontaneously.",
+    "Blunt 硬核派 opener refusing to soft-pedal the mismatch: '为什么投这个岗？你背景是用户态存储，这个岗要求五年以上 Linux 内核开发，差距摆在那里。' — tonally specific to Huawei senior interviewers.",
+    "Realistic institutional evasion at closing: '具体投入比例不方便说' and reframing the upstream-contribution question as '自主可控要求达标、正向设计合规，upstream 是加分项不是首要 KPI' — a chatbot would default to an enthusiastic answer; a real 华为 principal punts."
+  ],
+  "proposed_skill_change": "Tighten D6: add a simulator rule that probes must not embed the mechanism they are testing. Specifically forbid if-clauses and yes/no framings that contain the target concept (e.g., rewrite 'false sharing 检查过吗？两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用' to a neutral open form like '拆锁之后 p99 还有残余抖动吗？你怎么排查的？'). Also enforce a one-probe-per-utterance cap for R3-style kernel drills to reduce P5 length-register tells."
+}

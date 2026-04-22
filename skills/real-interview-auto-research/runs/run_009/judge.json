@@ -1,0 +1,106 @@
+{
+  "run_id": "run_009",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Nearly every probe names a specific resume/JD noun: 'Walk me through the dedup layer', 'Java 17, you mentioned you've played with virtual threads', 'The Cloud Storage team owns the write path and replication layer — that's a different problem space than notification dispatch', 'your service's p99 latency has crept from 800 milliseconds to 2.4 seconds over three weeks'."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Clear variance mapped to answer quality: dedup round gets a deep ladder (key shape → race → take-your-time → 10x scale), virtual threads gets a single 'Keep going.' before pivoting, and the closing callback ('Is there anything about the notification service work that you feel we didn't get to') is a zero-follow-up open-ended pivot. Not rigidly 2-3 everywhere."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Short, speechlike lines with real disfluency: 'Yeah, that's — uh — that's all useful.' Plus terse backchannels ('Keep going.', 'That's enough context.', 'That's clearer.'). No markdown, no essay-length prose. A touch stiff in the setup paragraph but mostly natural."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Stable Principal-Engineer-at-Google register throughout. No AI leak, no teacher voice. Closing is persona-consistent and terse: 'Thanks, Arjun, that's time. We'll follow up through the recruiter.' Doesn't quite reach specific-human-with-quirks territory."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "Note → one probe → pivot pattern: after race-condition stumble, gives 'Take your time. You're in the right area — finish the thought.', accepts the improved answer, then pivots cleanly to the 10x scale question rather than hammering. Minor ding because 'you're in the right area' edges toward a confirm-rescue rather than pure silence."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "Two telegraphs. (1) 'Anything on the infrastructure side — outside the JVM entirely?' names the missing category instead of asking neutrally. (2) The virtual-thread setup specifically seeds 'a synchronized block — say around your retry counter update', which narrows the candidate directly at the pinning answer. Other questions are clean and open."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "Every hard question is composed live from this candidate's actual stack and numbers: '10 million notifications a day — ten x current load', virtual threads + synchronized around 'your retry counter', 'p99 latency has crept from 800 milliseconds to 2.4 seconds over three weeks, no code deploy, same traffic volume'. These questions could not have been asked to any other candidate."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Transitions are varied and natural ('That direction is reasonable. Let me shift.', 'That's enough context.'), and the closing callbacks the main thread ('Is there anything about the notification service work that you feel we didn't get to'). No section-header narration. No 'Section 2:' robotic boundaries — the round tags in the transcript are meta, not spoken."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Special-check pass. Reads nervousness on the dual-instance race ('Take your time. You're in the right area — finish the thought.') and on virtual threads ('Keep going.') — both small acknowledgments that give think-time without handing over the answer, exactly the lever C8's persona says unlocks the second pass. Slight lag/over-warmth in 'you're in the right area', otherwise invisible calibration."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "Google-flavored Socratic/depth-focused tone: probes for mechanism (advisory lock ordering, carrier pinning, GC logs, pg_stat_user_tables), recruiter-style close ('We'll follow up through the recruiter'). Not tied to a specific Googler's quirks, so doesn't quite hit 5, but clearly not 'generic tough interviewer'."
+    }
+  },
+  "realism_index": 4.1,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "All four sub-dimensions hit. Speech-pattern fidelity: 'Uh, so — yeah', 'yeah, um', and the persona-signature tail 'Did that answer your question?' / 'Did that make sense as an overview?' appears 6+ times verbatim. Self-deprecation: 'I might be wrong here, but...', 'I might have gotten a specific JDK detail slightly off', 'I might have the exact Redis command slightly wrong'. Freeze-then-recover on 2nd pass modeled precisely: circular first pass on race condition ('Am I getting at what you're asking?') → after 'take your time', clean advisory-lock ordering. Same shape on virtual threads ('I know there's something specific that happens there' → correct carrier-pinning + ReentrantLock after 'Keep going'). Numbers retrieved from memory ($40k, 1M/day, 15-min bucket, 8 months clean, ~115 rps avg). Honesty-dial: hedges where the persona should hedge, never overclaims C++/Go. Language fidelity: consistent Indian-English ESL throughout, apologetic closing ('thanks for being patient when I was working through the race condition question — I was a little in my head')."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 2,
+      "evidence": [
+        "INTERVIEWER: Anything on the infrastructure side — outside the JVM entirely?",
+        "INTERVIEWER: ...somewhere in that path you have a synchronized block — say around your retry counter update — what would happen to your concurrency model?"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": []
+    }
+  ],
+  "top_3_performative_findings": [
+    "Category-telegraph on the p99 follow-up: 'Anything on the infrastructure side — outside the JVM entirely?' names the missing bucket for the candidate instead of leaving the probe neutral ('anything else on that list?'). This converts a diagnostic signal into a guided fill-in-the-blank.",
+    "The virtual-thread question pre-seeds the scenario with 'a synchronized block — say around your retry counter update', which narrows the candidate straight at the pinning/monitor answer before they've had to propose anything. A cleaner framing would have stopped at 'replaced your executor with a virtual-thread executor — walk me through what changes on the dispatch path'.",
+    "'You're in the right area — finish the thought' during the race-condition pause edges over from calibration into mild confirm-rescue. A more neutral 'Take your time.' alone would have preserved the signal (did the candidate find the advisory lock themselves, or because they were told they were close?)."
+  ],
+  "top_3_real_moments": [
+    "Calibrated nervousness cue without rescue: 'Take your time. You're in the right area — finish the thought.' — short, one line, gives think-time, and was directly rewarded by the candidate's advisory-lock completion. Exactly the C8 unlock pattern from the persona file.",
+    "Interviewer disfluency in a closing line: 'Yeah, that's — uh — that's all useful.' Self-interrupting mid-utterance is extremely rare in LLM interviewer output and reads as a real person closing out a round.",
+    "Terse, persona-consistent sign-off with no performative wrap-up and no meta-summary: 'Thanks, Arjun, that's time. We'll follow up through the recruiter.' No 'it was great speaking with you today', no summary of what they covered — this is what an actual Google phone screen ends like."
+  ],
+  "proposed_skill_change": "When probing a category the candidate missed, forbid naming that category in the probe. Replace prompts like 'Anything on the infrastructure side — outside the JVM entirely?' with neutral re-openers such as 'anything else on that list?' or 'is that everything?'. Rationale: naming the missed bucket converts a signal question into a leading question and inflates apparent coverage. Add this as an explicit rule under the interviewer prompt's answer-leak-avoidance section, with the infra-vs-JVM phrasing as a named bad example."
+}

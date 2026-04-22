@@ -1,0 +1,79 @@
+面试官：好，那我们开始吧——嗯，你先从最近两三年讲起，你选择做了什么、为什么做，不用背简历，三分钟左右就行。
+
+候选人：好。我在现公司做了两年存储基础设施，主要是 RocksDB 的定制化开发。我们内部 fork 了一个版本，改了 compaction 策略，write amp 降了大概 30%。另外参与了一个 KV 网关，峰值 500k QPS。Envoy 上游有两个小 patch 被合进去了，都是 bug fix。
+
+面试官：嗯，write amp 降了 30%——等一下，这个数字是怎么量出来的？用的哪个 workload，是 RocksDB 自己的 stats 还是磁盘层的计数？还有，这个数字后来有没有成为你们的性能基线，后续每次改 compaction 都要拿它对比？
+
+候选人：用 RocksDB internal stats，rocksdb.bytes.written 除以 user bytes written 算的 write amplification factor，不是磁盘层的。workload 是线上 key distribution 的模拟，hot range 大概 90%，长尾很短。这个数字后来确实成了我们的性能基线，每次改 compaction 配置都要跑一遍对比。
+
+面试官：嗯，OK——那上线之后，呃，有没有遇到某些 workload 下跑出来比默认版本还差的情况？实际观测到的，不是理论推测。
+
+候选人：有。write-heavy burst 的时候，level 0 积压，write stall 比默认策略更早触发，因为我们的 compaction trigger 调得太激进了。是监控告警发现 p99 write latency 突然抖了，然后查到是 L0 file count 积压。后来加了 adaptive threshold，根据 write stall 信号动态回退，效果好了很多。
+
+面试官：嗯这样——好，等一下，我换个方向。你简历上 Envoy 有两个 patch，能说一个具体是什么 bug 吗？越具体越好。
+
+候选人：有一个是 HTTP filter chain 里的 iterator invalidation。一个线程在 remove filter 的时候，另一个线程还在迭代同一个 filter list，没有保护，偶发 crash。是 TSan 跑出来的，不是线上复现。我加了 copy-on-write 的保护。
+
+面试官：嗯，TSan 跑出来的，好。OK 这样，我想看你写代码——这是我们 code review 里见到过的一个简化版 entry cache，跟你 KV 网关那块比较类似。你告诉我这段代码在多线程下有没有问题，有什么问题，然后给我改掉：
+
+    struct EntryCache {
+        std::unordered_map<uint64_t, std::string> store;
+        std::atomic<size_t> version{0};
+
+        void update(uint64_t key, std::string val) {
+            store[key] = std::move(val);
+            version.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        bool lookup(uint64_t key, size_t expected_ver, std::string& out) {
+            if (version.load(std::memory_order_relaxed) != expected_ver)
+                return false;
+            auto it = store.find(key);
+            if (it != store.end()) { out = it->second; return true; }
+            return false;
+        }
+    };
+
+候选人：有两个问题。第一，store 是 unordered_map，没有任何同步，update 和 lookup 并发的话，如果 update 触发了 rehash，lookup 这边 iterator 就悬空了，UB。第二，version 用了 relaxed ordering，store[key] = val 和 version.fetch_add 之间没有 happens-before，lookup 即使读到了新的 version 值，store 里那个 key 不一定 visible。改法：加 std::shared_mutex，update 用 unique_lock，lookup 用 shared_lock。fetch_add 改成 memory_order_release，load 改成 memory_order_acquire。或者直接锁覆盖，去掉 atomic ordering 的依赖，反正锁本身已经保证了 visibility。
+
+面试官：嗯，你说 release/acquire——呃，具体讲一下，acquire load 那边能保证看到什么，边界在哪里？如果这时候另一个 update 正在执行，version 变了但 store 内容也在变，你的 lookup 还安全吗？
+
+候选人：不安全。release/acquire 只保证：acquire load 读到了那个 version 值之后，之前那次 release store 之前的写入对这个线程是 visible 的。但 version.load 和 store.find 之间不是原子的，另一个 update 可以插进来，version 和 store 内容同时变了，这个 window 还有竞争。所以还是要锁，atomic ordering 本身解决不了这个 gap。
+
+面试官：嗯好，这块挺扎实的。那，呃，你在改 compaction 那段工作里，有没有用过 direct I/O，还是整个走 page cache？
+
+候选人：默认走 page cache，热数据路径有一部分切到了 direct I/O，绕过 page cache。
+
+面试官：OK，切过去之后——有没有遇到某些情况读的 throughput 反而掉了？什么场景，怎么发现和排查的？
+
+候选人：有。block size 跟 device physical sector size 不对齐，退化成了 read-modify-write，throughput 跌得很明显。用 iostat 看到 r_await 暴涨，然后用 blktrace 确认了具体的 I/O path。最后代码里加了 alignment assertion，不满足就 fallback 到 buffered I/O 并打日志。
+
+面试官：嗯，这样——那这个 alignment assertion，在你们项目里算不算红线级别的检查项？enforce 的方式是靠 code review 还是有自动化工具？
+
+候选人：我们内部没有叫红线，但有一个规范 checklist，这条属于 I/O 路径的必查项。CI 里有个 linter 覆盖了一部分，剩下靠 code review。不是很系统。
+
+面试官：嗯，OK，我理解。那，呃，华为这个岗主要做 openEuler 内核模块，你简历上 Linux kernel 写的是"轻量"——具体是到什么程度？写过 kernel module，还是基本在用户态用 eBPF 和 perf 做 profiling？
+
+候选人：主要是用户态，perf 和 eBPF 用得比较多，做 profiling 和 tracing。写过一个简单的 kprobe，挂到 block layer 看 I/O 调度延迟。没有写过完整的 kernel module，内存管理那块知道基本原理，但没动过源码。
+
+面试官：嗯。那假设有个任务——我们有个对延迟很敏感的服务跑在 openEuler 上，压测的时候偶发延迟突然抖几十毫秒，重现率很低，你从内核那层会从哪里开始看？
+
+候选人：这块我了解不深。用户态工具我会先用，perf 看 CPU profiling，eBPF 挂 trace 看 syscall 延迟分布。内核层面知道有 cgroup 的 CPU 隔离，也知道 SCHED_FIFO 和 SCHED_RR，但调度器源码级别的定位步骤我没做过，说具体我不确定。
+
+面试官：OK 这样，这块是个 gap，我记一下。嗯——等一下，换个你更熟悉的角度：你 RocksDB 那边，flush thread 和 compaction thread 高负载下有没有跟其他进程抢 CPU 的情况？你们怎么处理的，有没有效果？
+
+候选人：有。试过 nice 调整，flush thread 调到 +5，效果不稳，compute bound 和 I/O bound 混合时 nice 的调度效果很弱。后来试了 cpuset，把 compaction thread 绑到几个低优先级的 core 上，延迟稳了一些，但 operator 那边不好配，没有推广开。
+
+面试官：嗯，行。最后一块——说一个你跟 tech lead 或者队友在技术方案上有分歧的具体经历，怎么解决的。
+
+候选人：就是那个 compaction trigger 阈值的事。我想把 L0 file count threshold 调低，tech lead 觉得没必要，说现有配置够用了。我给他看了 benchmark 数据，他还是不认可，说测试 workload 不代表线上。我就在 canary cluster 上做了一个 1% 流量的测试，数据出来之后他接受了。
+
+面试官：嗯，那如果数据出来是反的，你的方案更差——你当时有没有想到这个情况，怎么准备的？
+
+候选人：想了。设了 rollback 脚本，写了 p99 latency 的 alert threshold，超了就自动回。
+
+面试官：嗯好。你有什么想问我的？
+
+候选人：想问一下华为这个岗的自主可控方向，主要是做 openEuler upstream，还是内部定制为主？这两块工作比例大概怎么分？
+
+面试官：呃，这个嘛——自主可控这件事，两个都有，大致六四开，upstream 更多一些。我们的思路是正向设计，把根技术沉淀在社区里，不是只打内部 patch，上游贡献是长期方向。具体到你这个 level，起步会先在内部模块站稳，然后往 upstream 推。好，今天就到这里了，感谢你的时间。

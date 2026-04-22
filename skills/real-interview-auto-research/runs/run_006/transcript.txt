@@ -1,0 +1,63 @@
+[round 1 — warmup]
+
+面试官: 先介绍一下自己，最近两三年主要在做什么，技术层面重点说。
+
+候选人: 在一家中型互联网公司做存储基础设施，两年多了。主要工作是维护 RocksDB 的一个 internal fork，改了 compaction 策略，另外参与了一个 KV 网关，峰值跑过 500k QPS。Envoy 那边有两个小 bug fix 被 merge 进去了，改动不大。
+
+面试官: 为什么投这个岗？你背景是用户态存储，这个岗要求五年以上 Linux 内核开发，差距摆在那里。
+
+候选人: 这块我坦白说。内核接触不深，用过 perf 和 eBPF 做过分析，但没写过 kernel module，也没往社区提过 patch。吸引我的是这里做的是根技术，openEuler 和鸿蒙的方向，想往更底的地方走。C++ 和底层这块有一些基础，知道目前还有距离。
+
+[round 2 — resume drill-down (RocksDB compaction)]
+
+面试官: 你说 compaction 改动减了 30% write amp。这个数是怎么量出来的？
+
+候选人: 用 RocksDB 自带的 stats 接口，主要看 compaction bytes written 除以 user data written，拿线上 trace 做 replay，随机写为主，value size 大概 1 到 4KB。跑了大概 12 小时，取稳定段的平均值。baseline 是默认 leveled compaction，其他配置不变。
+
+面试官: 你改的是 score function 的哪层逻辑？
+
+候选人: 原来的 leveled compaction 选 SST 是纯按 size 算 score，我加了一个 key overlap 的权重，优先 compact 和下层 overlap 比例高的 SST，这样能减少那种 overlap 低但 size 大的文件被无谓触发的情况。
+
+面试官: key overlap 比例怎么估的？扫全量数据还是走 index block？
+
+候选人: 扫 SST 的 index block，不读 data block，开销能接受。每次 compaction 触发前算一次，结果 cache 住，下次重新 trigger 前不重算。
+
+面试官: block cache 配了多大？这个 30% 有没有在不同 cache size 下对照过？
+
+候选人: 8GB。没做过不同 cache size 的对照，当时 baseline 和改动版本都是同一个配置跑的。这块确实没有系统地控变量，是个缺陷。
+
+[round 3 — kernel/UB probe]
+
+面试官: 你提到用 perf 分析过性能问题，给我一个具体的例子，什么命令，看到了什么，怎么处理的。
+
+候选人: 有一次 block cache 在高并发下 p99 出现抖动。先用 perf stat 看到 LLC-load-misses 升了，然后 perf record -g 跑了 flamegraph，热点落在 LRUCacheShard 的 mutex lock 上。之后把单个 shard 的锁拆细，p99 大概从 2ms 降到 1.2ms 左右，数字记得不是很准了。
+
+面试官: false sharing 检查过吗？两个 shard 的 metadata 如果在同一个 cache line 上，拆锁也没用。
+
+候选人: 用过 perf c2c，但说实话 c2c 的输出当时看得比较懵，主要盯着 HITM 比率，发现有，但没定位到具体是哪个结构的问题。最后是在 shard 的 struct 前面加了 alignas(64)，不是从 c2c 直接定位的，有点靠猜。
+
+面试官: 嗯，你在 block cache 或者 compaction 的代码里用过 std::atomic 吗，用了什么 memory order？
+
+候选人: 用过。usage 统计用了 relaxed，那个只是监控数字，不需要保序。引用计数用的 acquire 和 release，release 在减引用的时候，acquire 在读完引用计数之后访问对象之前。
+
+面试官: acquire/release 在 x86 上会生成 fence 指令吗？
+
+候选人: 不会。x86 是 TSO 模型，store 天然有 release 语义，load 天然有 acquire 语义，所以 acquire/release 在 x86 编译出来基本是空操作，不加 fence 指令。ARM 不一样，要用 stlr 和 ldapr。
+
+面试官: 这样。那内核里的 smp_store_release 和 smp_load_acquire，等一下，我再问具体一点，spinlock 的 lock 和 unlock 在 x86 和 ARM 上各是什么屏障语义，和你刚才说的 std::atomic 的 acquire/release 是等价关系吗？
+
+候选人: 语义上应该是对等的，smp_store_release 对应 release store，smp_load_acquire 对应 acquire load，spinlock 的 unlock 里用的是 smp_store_release。x86 上因为 TSO，smp_store_release 编译出来可能就是 WRITE_ONCE 加一个编译器屏障，不是 CPU fence，ARM 上是 stlr。但这块我是从 LWN 文章和内核头文件里读到的，没有直接在内核里调试过，说不好碰到边界情况会不会有认知偏差。
+
+面试官: 你 eBPF 写过多复杂的东西？另外，这个岗需要直接参与 openEuler 的内核模块正向设计，性能基线 和架构红线都有明确要求，往社区提 patchset。你的内核开发经验具体到哪个程度，有没有写过 loadable kernel module 或者 upstream patch？
+
+候选人: eBPF 这边写过一个简单的 kprobe，挂在 blk_mq_start_request 上看 IO 延迟分布，用了 BCC 的 histogram helper，逻辑很简单，50 行以内。没写过需要复杂 map 操作的东西。内核 module 这块，没写过完整的，代码翻过 mm 里的 page fault 路径和 scheduler 里的 pick_next_task，没往 mainline 提过 patch，Envoy 那两个 patch 是用户态的，不算。这方面是明显短板，不想掩饰。
+
+[closing]
+
+面试官: 你有什么问题？
+
+候选人: 两个。一个是这个团队现在哪个方向投入最多，是 memory management 还是 scheduler？另一个是 openEuler 社区的 upstream 贡献，算不算内部 KPI？
+
+面试官: mm 和 scheduler 都有人，具体投入比例不方便说。社区贡献算，但首要还是内部的自主可控要求达标、正向设计合规，upstream 是加分项不是首要 KPI。好，今天就到这，会有人跟你联系。
+
+候选人: 明白，谢谢。

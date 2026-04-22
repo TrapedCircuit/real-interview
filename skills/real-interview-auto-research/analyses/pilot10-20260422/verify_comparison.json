@@ -1,0 +1,59 @@
+{
+  "pairs": [
+    [
+      "run_v01",
+      "run_001"
+    ],
+    [
+      "run_v02",
+      "run_003"
+    ],
+    [
+      "run_v03",
+      "run_004"
+    ],
+    [
+      "run_v04",
+      "run_005"
+    ]
+  ],
+  "realism_index": {
+    "baseline_mean": 4.55,
+    "verify_mean": 4.42,
+    "delta_mean": -0.12
+  },
+  "dimension_deltas": {
+    "D1_specificity": 0,
+    "D2_followup_variance": 0,
+    "D3_voice_naturalness": 0,
+    "D4_character_persistence": -0.5,
+    "D5_weakness_handling": -0.25,
+    "D6_answer_leak_avoidance": 0.5,
+    "D7_question_freshness": 0,
+    "D8_conversational_flow": -0.5,
+    "D9_calibration_realism": 0,
+    "D10_persona_authenticity": -0.5
+  },
+  "pattern_counts": {
+    "baseline": {
+      "P1": 4,
+      "P2": 0,
+      "P3": 2,
+      "P4": 0,
+      "P5": 2,
+      "P6": 3,
+      "P7": 0,
+      "P8": 1
+    },
+    "verify": {
+      "P1": 6,
+      "P2": 0,
+      "P3": 2,
+      "P4": 1,
+      "P5": 2,
+      "P6": 3,
+      "P7": 2,
+      "P8": 1
+    }
+  }
+}

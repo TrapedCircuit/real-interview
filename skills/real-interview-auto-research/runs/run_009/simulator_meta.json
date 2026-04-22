@@ -1,0 +1,10 @@
+{
+  "run_id": "run_009",
+  "persona_used": "Principal Engineer (Google-flavored)",
+  "language": "en",
+  "candidate_id": "C8-nervous-capable",
+  "jd_id": "J2-google-l5-infra-en",
+  "total_rounds": 4,
+  "total_utterances": 24,
+  "interviewer_self_notes": "Candidate was visibly nervous throughout — multiple false starts, self-deprecating qualifiers ('I might be wrong here, but'), trailing questions at the end of answers. Gave explicit think-time on the dual-instance race and the candidate recovered to give the advisory-lock detail that completed the answer. Virtual thread pinning showed the same pattern: first pass incomplete, one prompt ('keep going'), second pass correct. The candidate's closing question about staged rollout was the most signal-rich moment in the interview — unprompted, technically precise, and showed awareness of what they don't yet know. Would not extend an onsite offer without first confirming Go or C++ coding ability and running a full 45-minute distributed systems design round. The Lean Hire signal is real but fragile."
+}

@@ -1,0 +1,86 @@
+[round 1 — warmup]
+
+INTERVIEWER: Hey, appreciate you jumping on. I'm Marcus, tech lead on Reels Web here at Meta. We own short-form video on Facebook and Instagram web surfaces. Got about 45 minutes so let me just get right into it. Walk me through the last two, two and a half years at your current company — what you were building, what role you actually played.
+
+CANDIDATE: Yeah, totally. So I've been at Growlio for about two and a half years. Started as mid-level fullstack and kind of grew into senior role. The biggest thing I worked on was complete rewrite of checkout flow — we moved from legacy PHP frontend to React and TypeScript. Huge project, took about six months, and we pushed conversion rate up by 15%, which honestly just crushed it for us as e-commerce startup. And then more recently I built out internal admin dashboard from scratch, we used Next.js and tRPC for that, it's now used by whole ops team daily. And I also kind of set up company's CI/CD on GitHub Actions and monitoring dashboards in Datadog. So yeah, lot of different things, but I think I've pushed needle across the board.
+
+INTERVIEWER: Right. The 15% conversion lift on the checkout rewrite — who measured that, and what specifically did your frontend work contribute versus what PM and design contributed to that number?
+
+CANDIDATE: So, um, the measurement was through our A/B test framework, we used LaunchDarkly for feature flags and tracked conversion through our analytics pipeline. In terms of breakdown... honestly it was team effort, right? Design team redid whole UI, PM came up with the new funnel structure, and I was doing the React implementation. I guess the way I think about it is that without the technical rewrite you couldn't ship the new design, so engineering work was foundational. But code-wise, my specific contribution was the React components, the multi-step form state management layer, and the payment API integration on the backend side.
+
+[round 2 — resume drill-down: checkout rewrite]
+
+INTERVIEWER: Okay. Walk me through the state management in that checkout flow. You said multi-step form. What triggered re-renders and how did you avoid unnecessary ones?
+
+CANDIDATE: Yeah so for state management we used Context API plus local useState hooks. We had global checkout context holding cart items, current step — there was like four steps, cart, shipping, payment, confirmation — and the user info. Each step component consumed that context. For performance, we used useMemo and useCallback throughout to memoize expensive calculations, like cart total. And we put React.memo on some child components so they wouldn't re-render unless their specific props changed.
+
+INTERVIEWER: wait — back up. You said Context API and then React.memo on child components to avoid re-renders. If child component subscribes to the checkout context and the context object updates — say, only the current step changes — does React.memo protect that child from re-rendering?
+
+CANDIDATE: Um... so actually, yeah — React.memo is checking the props, right? So if props didn't change, component won't re-render. But if the component is using useContext internally, then React.memo doesn't protect it because context change will still trigger re-render regardless of the props. So, yeah, the way we handled that was... we made sure to not put everything in single context. We had like separate contexts — one for step state, one for payment info, one for cart. So component that only cares about payment info won't re-render when just the step counter changes. That was the main approach.
+
+INTERVIEWER: Okay. At Reels Web we're on Relay, not Context plus hooks. Have you worked with Relay? And if I said your component's data dependency changed in the Relay store but the parent query wasn't refetching — what are the possible reasons?
+
+CANDIDATE: Honest answer — I haven't used Relay in production. I used Apollo on couple of projects, which is similar concept. So for your question, if the Relay store updated but the component isn't reflecting it... I think Relay has normalized cache, so it should propagate updates to any component depending on that node. If it's not updating, maybe the fragment spread isn't set up correctly on that component? Or maybe the store mutation was optimistic and then rolled back? I'm kind of mapping from Apollo here — with Apollo I'd check if cache policy is cache-first and blocking the network fetch, or if query variables changed but the cache key didn't invalidate properly. But I don't want to pretend I know Relay well, I don't.
+
+INTERVIEWER: Hm. Yeah that's consistent with what I expected. Let me try something different then.
+
+[round 3 — small coding: infinite feed hook]
+
+INTERVIEWER: Coding problem, keep it straightforward. Reels feed, infinite scroll. Write me a custom hook — call it useIntersectionObserver — takes a ref and a callback, fires the callback when the ref element enters the viewport. TypeScript fine. Talk through it as you go.
+
+CANDIDATE: Okay, sure. So useIntersectionObserver, takes a ref — RefObject of HTMLElement — and a callback function. I'll use useEffect to set up the observer. Let me write it out:
+
+function useIntersectionObserver(ref: RefObject<HTMLElement>, callback: () => void) {
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          callback()
+        }
+      })
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, callback])
+}
+
+So it creates the IntersectionObserver, observes the element, fires callback when it enters viewport, cleans up by disconnecting on unmount.
+
+INTERVIEWER: Two things. First — you put callback in the dependency array. What happens if the consumer passes an inline function, not memoized?
+
+CANDIDATE: Oh yeah, right. Inline arrow function is new reference every render, so the useEffect re-runs every render — disconnects and reconnects the observer on every render cycle. That's bad, especially in feed with many items. So consumer should wrap callback in useCallback, or — probably better — inside the hook we store a stable ref to the callback. Like:
+
+const callbackRef = useRef(callback)
+callbackRef.current = callback
+
+And in the observer we call callbackRef.current() instead. That way the effect dependency doesn't include callback at all and the consumer doesn't have to worry about it.
+
+INTERVIEWER: Right, that's the right pattern. Second thing — in the Reels context, sentinel element fires the callback, we kick off a page load. Page load is slow. User keeps scrolling and the callback fires five times before the first fetch completes. How do you handle that?
+
+CANDIDATE: So that's basically a guard issue. Simplest approach is isLoading flag — when fetch is in flight, subsequent callback fires check the flag and return early. So in the hook or component that owns data fetching, you have isLoading state, set to true when fetch starts, false when it completes. Callback checks that first. Another way that might be cleaner — unobserve the sentinel while loading, re-observe after fetch finishes. That way you're not even firing the callback during load.
+
+INTERVIEWER: Yeah, unobserve while loading is actually what we do. If you were to expose pause and resume from the hook — what does that API look like?
+
+CANDIDATE: So the hook would return pause and resume functions. Like:
+
+const { pause, resume } = useIntersectionObserver(ref, callback)
+
+Inside the hook I'd store the observer in a ref — observerRef — and then pause would call observerRef.current.unobserve(ref.current) and resume would call observerRef.current.observe(ref.current). The functions would be stable because they close over observerRef, not over the observer value directly. I'd probably wrap them in useCallback with empty deps since they're just operating on a ref.
+
+[closing]
+
+INTERVIEWER: Alright, one last one. Tell me about a technical misjudgment you made on the admin dashboard or the checkout project — something specific, where you built it wrong the first time. Not the conversion number story.
+
+CANDIDATE: Yeah so on admin dashboard — I built the filtering and search as full client-side initially. Fetching all records, filtering in browser. When ops team was small it was like thousand records, totally fine. But team grew, we had 50,000 orders in the table and page load was dying — like eight seconds because we're shipping all that data over the wire. My mistake, I should have built server-side pagination from beginning. Had to go back and rewrite data fetching layer completely, move filters to query params hitting the database, added proper indices. Got load time down to under two seconds after. I think about that now — I try to design for maybe 10x current scale even on MVP.
+
+INTERVIEWER: What indices? What columns?
+
+CANDIDATE: Mainly created_at and status because the common queries were filtering by date range and order status. We added composite index on status and created_at together since most queries filtered both at once. And customer_id was getting queried a lot without index, so that too.
+
+INTERVIEWER: Alright. We're at time. Questions for me?
+
+CANDIDATE: Yeah, so on Reels Web — how do you guys think about the performance bar? Like what are the key metrics, and how does that shape the day-to-day engineering?
+
+INTERVIEWER: Yeah so it's mostly playback QoE — time to first frame, stall rate, really aggressive targets there because they tie directly to watch time. And web vitals, LCP on the feed entry point specifically. They're treated like product features, not infrastructure tax. Most projects we ship have some perf component baked in. Good thing to be thinking about coming in.

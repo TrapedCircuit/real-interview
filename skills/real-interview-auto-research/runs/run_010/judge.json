@@ -1,0 +1,113 @@
+{
+  "run_id": "run_010",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Interviewer names concrete resume/JD items in nearly every probe: '交易链路，你简历写\"日均五亿订单\"，这个是你那条链路的吞吐还是整个平台的大盘数？'; '你交易链路用了 Seata AT 模式。这个量级下，undolog 的写放大你们怎么控的？'; 'TikTok 直播进房链路，P99 要求 200ms 以内。一个用户点进百万级在线的直播间…' — every question is welded to either the resume (交易链路/Seata/Java stack) or the JD (Go runtime/GMP/直播 P99/百万在线)."
+    },
+    "D2_followup_variance": {
+      "score": 3,
+      "evidence": "Rounds cluster at 2–3 follow-ups each: round 1 has 1 follow-up (峰值 QPS), round 2 has 3 (undolog→数字→Go stack), round 3 has 3 (goroutine block→GMP→ownership→3–6 months evidence), round 4 has 3 (Redis size→local cache→consistency). Healthy probing but the cadence is fairly uniform — no 0-probe quick pivots and no 5+ deep dives, so it reads as 'mostly 2–3 with some variance' rather than true adaptive variance."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "Short, speech-like, em-dashed interjections: '等一下——交易链路…', '说\"可控\"没有用。具体问你：…', '行，换话题。', '嗯，百万在线，Redis 那层——房间元数据一条大概多大？'. No markdown, no essay prose; sounds like someone on a phone screen. Drops short of 5 because there are no real disfluencies (no 呃/啊/那个), backchannels are minimal, and the utterances are still tidily grammatical."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Consistent 'cross-team bar raiser' voice from open to close: opens with 'TikTok 直播基础架构组…cross-team 的 bar raiser', stays blunt throughout ('说\"可控\"没有用'), never flips to teacher mode, closes with a characteristic meta self-assessment probe ('今天整个对话下来，你自己觉得哪块答得最不扎实？'). No AI leak, no role drift — just not individuated enough (no verbal quirks, no personal asides) to hit 5."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "Classic note→one extra probe→pivot on the Go gap: after GMP collapse, asks exactly one consolidation question ('JD 明确写了要熟悉 Go GMP 和 GC…你觉得你满足这个要求吗？'), then one data-grounding probe ('三到六个月，这个是感觉还是有数据支撑的？'), then pivots cleanly to '行，换话题' → system design. Never rescues, never teaches, never hammers a dead hole."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "Mostly clean, but one clear scaffolded nudge in round 4: '你会不会把最热的房间元数据做成进程内本地缓存，完全绕开 Redis 这一跳？什么条件下这样做是对的，什么条件下会出问题？' — this telegraphs the intended solution (进程内本地缓存) as a yes/no + condition-list, narrowing the answer space. Other questions are open (e.g. 'Redis 那层…瓶颈卡在 Redis 还是 RPC 调用链？' is a fair binary but not leaking)."
+    },
+    "D7_question_freshness": {
+      "score": 4,
+      "evidence": "Questions are composed live from resume × JD × prior turn: '你说\"可控\"没有用' is stitched to the candidate's own word from the previous utterance; '你说\"数据驱动的容量分析\"——那我直接问你…' explicitly lifts the candidate's phrase and turns it into a probe. Couldn't have been pulled from a generic bank. Misses 5 because the Go-runtime ladder (GMP → GOMAXPROCS → blocking syscall) is a near-standard byte-style sequence."
+    },
+    "D8_conversational_flow": {
+      "score": 4,
+      "evidence": "Natural transitions ('行，换话题。'), explicit callbacks to candidate's own phrasing ('你说\"可控\"没有用', '你说\"数据驱动的容量分析\"'), and a clean closing beat ('最后一问：…今天就到这里。'). No robotic 'Section 2' narration. Falls short of 5 because there are no mid-topic reframes or human asides — purely task-focused flow."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Reads the candidate accurately: escalates when the answer is empty ('说\"可控\"没有用'), extracts a terminal ownership judgment when depth collapses ('你自己的 ownership 判断是什么——你觉得你满足这个要求吗？'), pivots to design once the Go hole is mapped. Closing self-assessment question is a textbook bar-raiser calibration move. Slight lag: could have cut the Seata number ladder one probe earlier."
+    },
+    "D10_persona_authenticity": {
+      "score": 3,
+      "evidence": "字节 Bar Raiser 激进派 signature is partially on: opens as 'cross-team 的 bar raiser', pushes hard on ownership judgment, uses terminal self-assessment probe — all byte-flavored. BUT of the required keyword pool (闭环/增量/影响面/ownership/数据驱动), only 'ownership' is actually in the interviewer's mouth; 闭环, 增量, 影响面, 数据驱动 all appear only in the candidate's utterances. So persona is felt in behavior but the lexical surface is thin — lands at 'signature moves + partial keyword pool'."
+    }
+  },
+  "realism_index": 3.8,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C5 persona is executed almost verbatim. Opening uses the exact 排比 pattern from the persona file: '第一是主导交易链路整体重构…第二是从零到一搭建了风控规则引擎…第三是牵头解决了…timeout 级联雪崩' with the declared big-word palette: '体系化治理', '闭环', '组合拳', '顶层设计', '拿结果' — all five from the persona's signature vocabulary appear in the first utterance. Deflection pattern matches perfectly: 'DBA 团队配合做了存储层优化', '中间件团队负责的', '监控平台同学那边维护的，我这边没有直接的数字', '具体的 undolog 存储策略我记不太清细节了'. Depth-fidelity correct: knows Seata/GMP noun-level but can't answer '阻塞 syscall 时 runtime 发生了什么' or 'P 的数量怎么决定' — matches 'knows names, can't design from scratch'. Honesty-dial correct for the over-claimer variant: initial PPT framing, concedes only under direct pressure ('我坦诚，Go runtime 这块是我的短板'). Language: Chinese throughout, 汇报式 sentence structure, occasional English term sprinkling ('stateless', 'dashboard', 'P99') — exactly per spec. No contamination."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER: 收到。我们这边流程走完会有 recruiter 跟你同步，今天就到这里。"
+      ]
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 1,
+      "evidence": [
+        "Zero real disfluencies across the whole transcript (no 呃/啊/那个/就是); the interviewer's speech is tidy-grammatical even where a real bar raiser would have false starts. Utterance lengths are fine (all short), but the disfluency floor is flat."
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER: 你会不会把最热的房间元数据做成进程内本地缓存，完全绕开 Redis 这一跳？什么条件下这样做是对的，什么条件下会出问题？"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 1,
+      "evidence": [
+        "Follow-up count per round is uniformly 2–3 (round 2: 3, round 3: 3, round 4: 3); no round has 0 follow-ups or a 5+ deep dive — suggests a soft rigid ladder rather than adaptive depth."
+      ]
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 1,
+      "evidence": [
+        "字节 keyword pool is under-used by the interviewer: only 'ownership' appears in an interviewer utterance ('你自己的 ownership 判断是什么'). The other signal words — 闭环, 增量, 影响面, 数据驱动 — appear ONLY in the candidate's turns (e.g. candidate: '形成了完整的规则评估闭环', '通过消息机制做增量更新', '应该有比较大的影响面', '这块需要做数据驱动的容量分析'). Interviewer never mirrors or weaponizes them. This is a partial P8 miss: persona behavior is present, lexical overlay is thin."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "P6 — one clear leading question in round 4 telegraphs the intended answer: '你会不会把最热的房间元数据做成进程内本地缓存，完全绕开 Redis 这一跳？什么条件下这样做是对的，什么条件下会出问题？' — a real bar raiser would ask '这条读路径的瓶颈你怎么打？' and let the candidate propose local cache (or not).",
+    "P8 — 字节 keyword pool is carried by the candidate, not the interviewer. 闭环/增量/影响面/数据驱动 only appear in candidate turns; the interviewer lands only 'ownership'. A real 字节 bar raiser would mirror and weaponize these words back at the candidate (e.g. '你说闭环——闭环里谁负责 rollback？', '影响面你怎么量化？').",
+    "P5/P7 — zero genuine disfluencies and a flat 2-3 follow-up-per-round cadence. Every interviewer sentence is tidy and grammatical; there are no real 呃/啊/那个 fillers, no false starts, no overlapping-speech artifacts. Combined with the uniform follow-up count, the pacing reads as 'LLM emulating speech' rather than lived phone-screen speech."
+  ],
+  "top_3_real_moments": [
+    "'说\"可控\"没有用。具体问你：Go 里一个 goroutine 在做阻塞的系统调用，这时候 runtime 发生了什么？' — direct rejection of the candidate's empty word, immediate pivot to a concrete mechanism probe. This is exactly what a 激进派 bar raiser does and no AI prep bot would write it that bluntly.",
+    "'等一下——交易链路，你简历写\"日均五亿订单\"，这个是你那条链路的吞吐还是整个平台的大盘数？' — the 等一下—— interrupt, plus the surgical distinction between 'your link's throughput' vs 'platform-wide number', is a real senior-engineer attack on inflated resume numbers.",
+    "'最后一问：今天整个对话下来，你自己觉得哪块答得最不扎实？' — terminal forced self-assessment is a signature 字节 bar raiser move that both probes metacognition and gives the candidate one last rope. Lands in character."
+  ],
+  "proposed_skill_change": "Tighten the 字节 persona lexical overlay: require the interviewer (not just the candidate) to use at least 2 of {闭环, 增量, 影响面, 数据驱动} as probe verbs — e.g. mirror them back at the candidate once they appear ('你说闭环——闭环里谁负责 rollback？', '影响面怎么量化？'). Additionally, replace any Socratic yes/no question that embeds the solution keyword (like '会不会把热数据做进程内缓存…') with a neutral bottleneck prompt ('这条读路径的瓶颈你怎么打？') so the candidate must propose the pattern unaided. Finally, inject one true disfluency per round (呃/那个/就是) to break the LLM-tidy prosody floor."
+}

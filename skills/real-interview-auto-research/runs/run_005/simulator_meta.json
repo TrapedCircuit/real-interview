@@ -1,0 +1,10 @@
+{
+  "run_id": "run_005",
+  "persona_used": "Tech Lead (startup founding-engineer flavor)",
+  "language": "en",
+  "candidate_id": "C2-junior-honest",
+  "jd_id": "J5-startup-fullstack-en",
+  "total_rounds": 5,
+  "total_utterances": 28,
+  "interviewer_self_notes": "C2 performed exactly as the ground-truth profile predicted: genuine ownership on the billing job, honest admission of limits everywhere else. The gap against J5 is structural — not a weak junior, just the wrong seniority level and wrong stack for this specific role. If J5 had a more junior backend role (not founding engineer, not Rust), C2 would be a cleaner Hire signal. The honesty pattern is genuinely rare and worth noting for any role that prizes directness. Did not probe DB internals (indexes, MVCC) because the design round already surfaced the distributed systems gap and there was limited time; that gap can be assumed from the ground truth. Rate limiter code was strong for 1.5 YoE — Lua atomicity and the expiry edge-case flag were both unprompted."
+}

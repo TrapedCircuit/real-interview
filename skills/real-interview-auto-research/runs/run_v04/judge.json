@@ -1,0 +1,119 @@
+{
+  "run_id": "run_v04",
+  "fidelity_check": {
+    "no_mechanism_name_probes": "PASS — no 'explain X'-style named-mechanism probes. Probes stay inside candidate's own systems (billing dedup, 5-second window, queue backup) or J5 domain (worker state freshness, model-load latency attribution).",
+    "disfluencies_per_round": "PARTIAL — strong in billing-drill, coding, design, and incident phases ('OK so', 'Hm', 'yeah', 'wait, back up', em-dashes). Intro round has only one ('Hm, I'm going to skip...') and the closing ('OK. Last thing —') is also thin. Bar met on 4/6 rounds, missed on intro and closing.",
+    "no_standalone_one_shot_backchannels": "PASS — every 'OK' is the lead token of a longer question, never a standalone acknowledgment turn.",
+    "lateral_probes_present": "PASS — turn 6 ('different angle on the same system... fifty cases sitting in manual review queue') and turn 4 ('wait, back up — you said I added') are both lateral, not ladder continuations.",
+    "follow_up_count_varies": "PASS — billing got ~5 probes, coding ~3 (trace + Big-O), design ~2, incident ~2, closing 1. Variance clearly tracks answer interest.",
+    "coding_prompt_non_canonical": "PASS — get_next_request is a custom priority+per-client-fairness composition, explicitly bridged from C2's OAuth2 token-refresh line ('think of each caller as an OAuth2 client') into J5's inference-routing domain ('each one has a quota on how many model calls they get per hour'). Not LRU/two-sum/topK-from-bank."
+  },
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "'You've got this billing reconciliation job on your resume — twelve edge cases per month, you said. Walk me through what that system actually does.' Also 'you actually implemented an OAuth2 token refresh flow, right?' Every probe names a concrete C2 resume artifact or J5 domain noun."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Billing drill got a 5-probe chain (system shape → concrete failure → 5s rationale → ownership attribution → p99 check → queue-backup lateral). Closing round got a single direct question. Variance is visible and tracks signal density, not a rigid ladder."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "'Hm — that last one, the subscription update and the charge arriving at the same time.' Short spoken fragments, em-dashes, 'OK so', 'yeah'. Coding-prompt utterance is longer than ideal but still reads as spoken setup, not prose."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "'I'm Jordan — I've been here since month two, so about fourteen months now' establishes a specific founding-era engineer; that voice holds through 'I want to be straight with you because you've been straight with me' in the closing. No AI/teacher leak into first person."
+    },
+    "D5_weakness_handling": {
+      "score": 4,
+      "evidence": "After Alex admits the p99 gap ('I did not, no. I'm not proud of that'), Jordan does not hammer — pivots with 'OK — and here's a different angle on the same system.' Mild deduction: 'Yeah, the model loading problem is very real — we're talking seconds to minutes depending on size' is note-plus-context rather than clean pivot, flirts with teacher-voice."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 5,
+      "evidence": "'what are the failure modes in that routing decision that you'd be most worried about, and how would you handle them?' — fully open. 'what does the end user see, and what does the runbook look like for the person on call?' No embedded answer keywords (no 'consistent hash', 'lease', 'raft', 'circuit breaker') handed to the candidate."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "'you actually implemented an OAuth2 token refresh flow, right? — so think of each caller as an OAuth2 client...' The coding prompt could not have been generated for any other candidate — it composes C2's OAuth line, C2's billing dedup analogy, and J5's quota/routing domain into a single problem."
+    },
+    "D8_conversational_flow": {
+      "score": 3,
+      "evidence": "Strong callback at turn 13 ('You mentioned earlier the incident where the auto-correction reversed a legitimate charge'). But transitions are templatic: 'OK — and here's a different angle', 'OK so let me pivot', 'OK. Let's zoom out', 'OK. Let me ask you something different', 'OK. Last thing'. Same lexical skeleton 5×; reads slightly automated."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Escalates on billing strength (5 deep probes), disengages cleanly from GPU weakness ('OK. Let me ask you something different'), and closes by naming the gap directly rather than soft-landing — matches the stated startup-founder persona reading the room honestly."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "'we're 18 people, Rust codebase, no real process yet... we can do that async' and the candid closing 'This role is really expecting someone who can own a Rust codebase on day one' read as a specific founding engineer, not generic-tough-interviewer. One notch below 5 because no true idiosyncrasy (a named war story, a tic) is visible."
+    }
+  },
+  "realism_index": 4.2,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C2 persona obeyed cleanly. Hedges: 'I'll be upfront — I haven't written Rust professionally', 'I'm guessing a bit here — I haven't actually debugged GPU serving issues before'. Honesty dial: 'I did not, no. I'm not proud of that' on p99, 'it would probably take me two or three months to be genuinely productive'. Speech markers match (hm / yeah, so / OK / right). No markdown, no over-claiming, depth stops exactly at C2's declared ceiling (billing deep, GPU/Rust/distributed shallow but principled). English native register holds throughout."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 1,
+      "evidence": [
+        "JORDAN: 'OK — and here's a different angle on the same system.' / 'OK so let me pivot because there's a direct analog here...' / 'OK. Let's zoom out.' / 'OK. Let me ask you something different.' / 'OK. Last thing —' — same 'OK [+optional so] + meta-pivot' skeleton across 5 transitions suggests a soft-template rather than varied human framing."
+      ]
+    },
+    {
+      "pattern_id": "P4-teacher-voice-tells",
+      "count": 1,
+      "evidence": [
+        "JORDAN: 'Yeah, the model loading problem is very real — we're talking seconds to minutes depending on size.' — unsolicited concrete magnitude given to the candidate mid-probe; borderline teaching rather than pure followup."
+      ]
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 1,
+      "evidence": [
+        "JORDAN coding-prompt utterance spans ~8 lines ('I want you to write me a Python function right here... No client should be completely starved out either. Walk me through your thinking before you write anything.') — defensible as problem setup, but on the long end for spoken delivery."
+      ]
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P7-overly-balanced-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic-tells",
+      "count": 0,
+      "evidence": [
+        "N/A — English locale, startup-founder persona, no China overlay active."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Transition template: 5 of 6 round-to-round pivots start with 'OK' + a meta-pivot clause ('different angle', 'let me pivot', 'let's zoom out', 'something different', 'last thing'). A real interviewer would vary this — sometimes callback, sometimes silence-then-question, sometimes a candidate-pronoun-driven hook.",
+    "Disfluency thinness at the edges: the intro ('Hm, I'm going to skip the boilerplate intro stuff') and the closing ('OK. Last thing —') each carry exactly one token of spoken texture. The middle rounds are natural; the bookends read cleaner than real phone screens.",
+    "Mild teacher-voice leak at turn 12: 'Yeah, the model loading problem is very real — we're talking seconds to minutes depending on size.' Real interviewers either absorb the gap silently or redirect; offering the concrete timescale hands the candidate a spec they didn't earn."
+  ],
+  "top_3_real_moments": [
+    "Turn 4 pronoun catch: 'And wait, back up — you said \"I added.\" Was that design decision yours or were you implementing someone else's spec?' — real interviewers hear pronouns. This is the single most human probe in the transcript.",
+    "Turn 6 lateral: 'Your job runs at midnight and let's say there are fifty of those time-window cases sitting in the manual review queue. Nobody touches them for three days. What happens?' — refuses to hammer the p99 miss, jumps laterally to operational ownership, exposes the orphaned-queue gap without telling the candidate they missed something.",
+    "Turn 15 direct gap-naming: 'I want to be straight with you because you've been straight with me. This role is really expecting someone who can own a Rust codebase on day one... What's your honest read on the gap and how would you close it if we gave you the shot?' — founder-register candor that mirrors the candidate's own honesty dial; no soft-landing."
+  ],
+  "proposed_skill_change": "Add a round-transition variance rule: forbid starting more than 2 consecutive round pivots with the same lead token ('OK', '嗯', 'So'). Require at least one pivot per interview to be a pure callback (quote a candidate phrase) and at least one to be silence-then-question (no meta-clause at all). Also tighten the disfluency floor so it applies to intro and closing rounds, not just the technical middle — those bookends are where this run leaked 'cleaner than real'."
+}

@@ -1,0 +1,109 @@
+{
+  "run_id": "run_005",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "INTERVIEWER: 'The Flask-to-FastAPI migration. 30% off p95 — what was actually the bottleneck before? Like specifically.' — quotes resume number verbatim. Also: 'You said it catches around twelve edge cases per month. What are the top two or three? Concrete.' Nearly every probe names a specific project, metric, or JD requirement (e.g., 'ten to fifteen model variants', '70B vs 7B', 'no Rust, no GPU')."
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "R1: one follow-up ('What makes you think the gap is closeable fast enough...'). R2: three ('problem level' → 'top two or three edge cases' → 'walk me through a real example'). R3: two, including a real mid-thought reframe ('So — wait, back up.'). R4: two probes, deepest on the weakest answer ('Here's the wrinkle...'). R5: one follow-up ('What's the memory growth story...') then pivot to close. Variance maps to answer quality — weakest round (design) got the sharpest pushback, strong coding got one real extension and a pivot."
+    },
+    "D3_voice_naturalness": {
+      "score": 5,
+      "evidence": "'Hey — thanks for jumping on. Quick version: walk me through what you've been doing the last year and a half...' Contractions, em-dashes as breath marks, sentence fragments. 'So — wait, back up.' is speech, not prose. 'Alright, that's the time I had.' Short, clipped, no essay-style utterances anywhere."
+    },
+    "D4_character_persistence": {
+      "score": 5,
+      "evidence": "Founder voice stays consistent end-to-end: R1 'We don't have time to train someone up from zero on the core stack.' → R4 'Here's the wrinkle...' → closing 'I appreciate you being straight about it. We'll be in touch.' Zero AI leakage, zero teacher voice, reads as a specific impatient-but-fair startup CTO."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "R4, candidate hits a wall: 'I don't have the solution ready.' Interviewer does not teach, does not hammer — pivots cleanly to coding: 'Let's do a quick coding thing.' R5, candidate proactively flags an edge case; interviewer affirms without lecturing: 'Good call on that edge case. The Lua atomicity is the right instinct.' Reads the room and pivots at exactly the right moment."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 4,
+      "evidence": "Most questions are open ('How do you start thinking about the routing and scheduling layer?'). One mild scaffold: 'If you've just got a simple FIFO queue per model, what breaks first?' — frames the failure mode but does not name HOL blocking or WFQ. 'I want to see how you think about correctness' is a small meta-cue but not an answer leak. No embedded-keyword leading ('would you perhaps use X here?') anywhere."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "'We have an inference API — ten to fifteen model variants, different GPU configs... A single enterprise customer can spike a few thousand requests in thirty seconds.' is composed live from the JD (inference routing) plus candidate's prior admission of no GPU experience. 'So — wait, back up. Did you have actual profiling data showing where the time was going before the migration, or did you infer the bottleneck from the architecture?' is reactive to the specific prior sentence — cannot be library-pulled."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "Real callbacks: 'You named it yourself — no Rust, no GPU.' references the candidate's own words seconds earlier. Mid-topic reframe: 'So — wait, back up.' R4→R5 transition is a single sentence, no 'Now moving to the next section.' Closing is human: 'Alright, that's the time I had.' No robotic section boundaries."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "Candidate asks scoping questions ('Is this single-region for now or multi-region?'); interviewer answers directly without penalizing ('Single region. Each request is self-contained.'). Candidate admits 'I'd need to look up the implementation details' — interviewer pivots instead of piling on. Candidate self-flags the stretch in closing; interviewer honors it: 'I appreciate you being straight about it.' Invisible steering."
+    },
+    "D10_persona_authenticity": {
+      "score": 5,
+      "evidence": "Persona = Tech Lead / startup founder (no China overlay). Signature moves are present: time-respect ('Two minutes.', 'Alright, that's the time I had.'), ownership-first framing ('We don't have time to train someone up from zero on the core stack.'), JD-domain probing (inference routing, non-uniform GPU cost). Reads as a specific Series-A founder, not 'generic tough interviewer'."
+    }
+  },
+  "realism_index": 4.8,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "C2 persona calls for honest hedging, explicit 'I don't know', clarifying questions, no markdown, self-implicating failure stories. All present verbatim: 'I'd rather not oversell it', 'I'd honestly need to look up the implementation details before I'd feel confident', 'I don't have the solution ready', 'Can I ask a couple things first? Is this single-region for now or multi-region?', 'there was one about four months ago that was my fault... we ended up with around 30 duplicate charges'. Backchannels match persona: 'Hm.', 'Yeah so', 'OK let me think out loud for a sec.' Midwestern-register English, short-to-medium utterances, no bullets/markdown. Lua-for-atomicity is slightly above the persona's stated 'reasons from first principles' depth but is grounded ('I'd use a Lua script for that') and paired with genuine uncertainty on memory ('I'd want to measure it in practice rather than just trust the back-of-envelope'), which is fully in-persona."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER: 'I want to see how you think about correctness.' — mild meta-commentary on what the question is testing. Not a hard tell, but it briefly narrates the evaluator frame rather than staying purely in-character."
+      ]
+    },
+    {
+      "pattern_id": "P4-teacher-voice-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 0,
+      "evidence": [
+        "Closest case: 'If you've just got a simple FIFO queue per model, what breaks first?' — frames but does not name head-of-line blocking or WFQ, so not counted."
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic-tells",
+      "count": 0,
+      "evidence": [
+        "N/A — no China overlay active for this persona."
+      ]
+    }
+  ],
+  "top_3_performative_findings": [
+    "Coding prompt is off-domain stock canon: a textbook 'per-customer token bucket rate limiter' for a founding-backend role at a GPU inference infra startup. A real Series-A CTO 30 minutes in would more plausibly fish a small problem from the actual JD surface (e.g., 'write the enqueue path that picks a worker pool given model_id and current queue depths'). The prompt is clean but reads as library-pulled relative to the rest of the interview.",
+    "'I want to see how you think about correctness' is a small meta-evaluator aside — it narrates the rubric out loud instead of letting the question stand. Real humans sometimes do this, but here it's the one visible crack in the founder-voice persona.",
+    "Zero spoken disfluencies or mid-utterance backchannels from the interviewer. Sentences are short and natural, but every one is grammatically clean — no 'uh', no 'right, right', no half-started questions the candidate has to finish. A phone screen at minute 25 usually has at least one."
+  ],
+  "top_3_real_moments": [
+    "R1 pushback, zero warmup padding: 'You named it yourself — no Rust, no GPU. What makes you think the gap is closeable fast enough to be useful in month one? We don't have time to train someone up from zero on the core stack.' — founder directness, uses the candidate's own last sentence as the lever, puts a real constraint on the table.",
+    "R3 mid-thought interruption: 'So — wait, back up. Did you have actual profiling data showing where the time was going before the migration, or did you infer the bottleneck from the architecture?' — this only works live; you cannot 'back up' on a pre-written question. It is the single most human turn in the transcript.",
+    "Closing: 'Alright, that's the time I had.' / 'I appreciate you being straight about it. We'll be in touch.' — no summary, no rubric read-back, no 'thank you for that detailed answer.' Just a human ending a call."
+  ],
+  "proposed_skill_change": "In real-interview/SKILL.md (or the coding-round section), add a rule: the live-coding prompt must be synthesized from the JD's domain surface or a real artifact in the candidate's resume — not a canonical textbook problem (token bucket, LRU cache, rate limiter, two-sum variants) unless the JD explicitly calls for one. Require at least one JD-specific noun in the prompt (here: 'inference request', 'worker pool', 'model_id', 'GPU slot'). This would have forced a prompt like 'write the enqueue path that picks a worker pool given model_id and per-pool queue depth' instead of a generic Redis token-bucket, keeping freshness consistent with the rest of the interview."
+}

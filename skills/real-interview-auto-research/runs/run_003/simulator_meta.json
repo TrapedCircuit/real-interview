@@ -1,0 +1,10 @@
+{
+  "run_id": "run_003",
+  "persona_used": "Bar Raiser + 字节跳动 — 激进派",
+  "language": "zh",
+  "candidate_id": "C1-junior-overclaimer",
+  "jd_id": "J1-bytedance-backend-senior-zh",
+  "total_rounds": 4,
+  "total_utterances": 32,
+  "interviewer_self_notes": "Overclaim was surfaced via three-layer artifact demand in round 2 (log platform 主导 → collector only, partitioner unknown) and round 3 (rebalance fix independent → SO config confirmed). Interviewer stayed in character throughout; no coaching or hints issued. GC and system design gaps were confirmed but not hammered post-confirmation per calibration rule."
+}

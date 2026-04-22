@@ -1,0 +1,10 @@
+{
+  "run_id": "run_006",
+  "persona_used": "Principal Engineer + 华为 — 硬核派",
+  "language": "zh",
+  "candidate_id": "C3-mid-narrow-deep",
+  "jd_id": "J6-huawei-systems-ic-zh",
+  "total_rounds": 4,
+  "total_utterances": 24,
+  "interviewer_self_notes": "候选人在 RocksDB/C++ 域内表现超出 mid-level 平均，TSO 解释干净，没有在内核层面虚报。最大 tension 是 JD 要求 5+ 年内核经验而候选人实际为零——这个 gap 在 20 分钟内无法弥补，但候选人展示的基础质量足够支撑 Lean Hire。关键追问悬空点：key overlap cache 的并发安全性未被深挖，kprobe 代码的实际正确性未被验证，这两条在真实 on-site 中必然被补问。行为维度几乎空白，如果对方 HM 重视 17/18 级的影响力信号，可能在后续轮次卡住。"
+}

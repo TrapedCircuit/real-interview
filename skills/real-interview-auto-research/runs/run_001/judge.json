@@ -1,0 +1,113 @@
+{
+  "run_id": "run_001",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "你说这个项目承接了日均五亿订单,重构完之后核心链路 RT 或者 SLA 具体改善了多少?这个数字是怎么来的?如果当时你不做这个重构,最坏情况下业务损失是什么?"
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Round 1 has 0 follow-ups (warmup only). Round 3 chains 3 follow-ups (幂等→RT数字→'你凭什么'). Round 4 chains 2 (scenario→check-then-act). Mapping is correct: after the idempotency deflection the interviewer does not hammer but pivots with '好,换个角度', and only escalates once structural hand-waving is confirmed."
+    },
+    "D3_voice_naturalness": {
+      "score": 4,
+      "evidence": "嗯。你说'主导'了交易链路重构。具体问一下——这个重构从哪一层开始拆的,最终拆出了几个服务,你个人亲手写了哪些核心模块? — short sentences, em-dash as pause, 嗯 as real discourse marker; some turns still read a bit written ('你说…但超时的语义是你不知道库存服务有没有执行成功') which blocks a 5."
+    },
+    "D4_character_persistence": {
+      "score": 5,
+      "evidence": "我直接问你:这个项目如果当时你不在,能不能推进?你凭什么说你是'主导'的? — maintains a specific 阿里 staff persona across all 5 rounds, zero teacher-voice or AI leakage, and delivers the kind of line a real 棱镜 interviewer would actually use."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "好,换个角度。你说这个项目承接了日均五亿订单,重构完之后核心链路 RT 或者 SLA 具体改善了多少? — after candidate退到'中间件团队封装的能力…具体实现细节我记得不是特别清楚了', the interviewer silently marks the gap and pivots to a different probe rather than hammering or teaching."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "check-then-act 在这里有什么问题,你怎么解? — names the exact anti-pattern in the question, which telegraphs 'the critique has a name and you should know it'. Also '为什么没有用 Seata?' presupposes the answer the interviewer wants attacked. These are the only scaffolding tells but they are real."
+    },
+    "D7_question_freshness": {
+      "score": 5,
+      "evidence": "你刚才说的——方案你来定,评审你来组织,编码交给模块同学,中间件封装的你说不清楚,数字也没有。我直接问你:这个项目如果当时你不在,能不能推进? — this question is literally composed from four earlier candidate utterances in this transcript; it could not be asked to any other candidate."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "行。我给你一个场景,就在淘天这个交易链路里:用户提交订单,我们要同时完成库存扣减和订单创建… — natural transition word + JD callback + smooth reframe. Throughout there are callbacks to the candidate's own words ('你说自研 TCC', '你说这个项目承接了日均五亿订单') rather than robotic 'Next section: System Design' narration."
+    },
+    "D9_calibration_realism": {
+      "score": 5,
+      "evidence": "这个问题问得很直接… (candidate's reaction). The interviewer escalates precisely at the joint where the candidate has triple-deflected (实现细节→数字→'主导'归因), not earlier and not later. On a correct-direction answer (资损三层框架) the interviewer drills deeper into check-then-act; on a hopeless one (幂等 schema) he pivots. Reading the room is invisible but clearly there."
+    },
+    "D10_persona_authenticity": {
+      "score": 5,
+      "evidence": "阿里很看重客户第一这个价值观。在你做交易重构这个项目里,有没有一个具体的时刻,是你主动以用户体验为优先、做了一个和技术效率方向冲突的决策?不要讲原则,给我一个具体的事。 — hits 棱镜派 four-angle signature (round 3 explicitly does 幂等细节 + 业务价值 + ownership crossfire), uses 价值观反证, names 资损/对账/冲正 vocabulary natural to 交易平台; not a generic tough interviewer."
+    }
+  },
+  "realism_index": 4.6,
+  "candidate_fidelity": {
+    "score": 5,
+    "notes": "Near-perfect persona adherence. 排比汇报式 opens the interview verbatim ('第一,主导了…第二,从零到一…第三,推动了…构建了一套限流降级熔断的组合拳'). Big-word vocabulary ('体系化','闭环','顶层设计','组合拳','拿结果','拉通') is load-bearing. Deflection pattern triggers on cue: '这块由中间件团队封装…具体实现细节我记得不是特别清楚了' and '手头没有,说不准确'. Numbers are kept口径不清 ('日均五亿','百分之三四十左右'). Conflict story collapses into '最终大家形成了共识'-equivalent ('拍板暂停切量,把这几个边缘 bug 全部修完再推进'). 中文 throughout with occasional英文术语点缀 ('before-after','RT','SLA'), matching persona spec exactly."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-one-shot-ack",
+      "count": 4,
+      "evidence": [
+        "interviewer: 嗯。你说'主导'了交易链路重构。",
+        "interviewer: 好。我想聚焦到一个具体决策上",
+        "interviewer: 好,换个角度。",
+        "interviewer: 行。我给你一个场景"
+      ]
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-verbatim-recap-before-next-question",
+      "count": 1,
+      "evidence": [
+        "interviewer: 你刚才说的——方案你来定,评审你来组织,编码交给模块同学,中间件封装的你说不清楚,数字也没有。我直接问你:这个项目如果当时你不在,能不能推进?"
+      ]
+    },
+    {
+      "pattern_id": "P4-teacher-voice",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P5-length-register",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-with-named-antipattern",
+      "count": 2,
+      "evidence": [
+        "interviewer: check-then-act 在这里有什么问题,你怎么解?",
+        "interviewer: 在订单域拆分里,分布式事务一致性你们最终选了什么方案,为什么没有用 Seata?"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic",
+      "count": 0,
+      "evidence": []
+    }
+  ],
+  "top_3_performative_findings": [
+    "P6 leading: 'check-then-act 在这里有什么问题,你怎么解?' packages the exact anti-pattern name into the question — a real staff interviewer would more likely say '并发下这个重试逻辑会不会有问题?' and let the candidate surface the term.",
+    "P3 structural recap: the 'you凭什么' setup enumerates four candidate admissions in a list cadence ('方案你来定,评审你来组织,编码交给模块同学,中间件封装的你说不清楚,数字也没有') — rhetorically powerful but has the shape of a templated bullet summary before the punch, a pattern LLM interviewers over-use.",
+    "P1 one-shot acknowledgments: every interviewer turn except one opens with a single '嗯。' / '好。' / '行。' followed by a period and then the real question. Real speech tends to merge the backchannel into the next clause ('嗯那你说的这个') rather than stand it off as a sentence."
+  ],
+  "top_3_real_moments": [
+    "'你凭什么说你是\"主导\"的?' — the tonal break (从 '具体问一下' 到 '我直接问你') is a human move. An LLM would soften it with '想进一步了解…'.",
+    "'不要讲原则,给我一个具体的事。' — cuts through boilerplate in a way that only a human who has sat through too many STAR deflections writes; no 'I'd like to understand' hedge.",
+    "'好,换个角度。' followed by a pivot to numbers instead of drilling the already-dead idempotency question — efficient, silent gap-marking; matches D5 level-5 behavior rather than the LLM habit of politely re-asking the same thing."
+  ],
+  "proposed_skill_change": "In /Users/naoki/.agents/skills/real-interview/SKILL.md, add an 'Answer-leak avoidance' rule to the interviewer-voice section: when probing a known anti-pattern (check-then-act, TOCTOU, thundering herd, 悬挂事务, etc.), never put the anti-pattern name in the question — ask the behavioral symptom ('并发下两个重试同时打过来会发生什么?') and let the candidate surface the term. Also add a negative example pair ('why didn't you use Seata?' vs '你们当时对比了哪些分布式事务方案,怎么选的?') so the model stops presupposing the critique target."
+}

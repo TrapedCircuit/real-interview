@@ -1,0 +1,108 @@
+{
+  "run_id": "run_007",
+  "realism": {
+    "D1_specificity": {
+      "score": 5,
+      "evidence": "Nearly every probe names a concrete resume or JD item: 'The 15% conversion lift on the checkout rewrite — who measured that, and what specifically did your frontend work contribute...'; 'At Reels Web we're on Relay, not Context plus hooks. Have you worked with Relay?'; 'Tell me about a technical misjudgment you made on the admin dashboard or the checkout project... Not the conversion number story.'; 'What indices? What columns?'"
+    },
+    "D2_followup_variance": {
+      "score": 4,
+      "evidence": "Variance maps to answer quality: checkout drill produced a 3-probe chain (re-render → React.memo check → Relay pivot), coding had 3 escalating probes (dep array → multiple fires → pause/resume API), warmup took 1 follow-up, and the Relay stumble got 0 extra probes ('Let me try something different then.'). Not rigid N-per-question, but also not chaotic — held short of 5 because the infinite-scroll hook ladder is a tidy 3-step progression."
+    },
+    "D3_voice_naturalness": {
+      "score": 5,
+      "evidence": "Speech-like throughout. 'Hey, appreciate you jumping on. I'm Marcus...'; 'wait — back up.'; 'Hm. Yeah that's consistent with what I expected.'; 'Right.'; 'Alright, one last one.' Short sentences, backchannels, mid-sentence em-dashes, no markdown or essay-style prose."
+    },
+    "D4_character_persistence": {
+      "score": 4,
+      "evidence": "Stays in role as Marcus, tech lead on Reels Web, and closes in-character with Meta-specific detail: 'mostly playback QoE — time to first frame, stall rate... LCP on the feed entry point... They're treated like product features, not infrastructure tax.' No AI tells, no teacher voice. Not a 5 because the persona is a competent composite more than a specific human with quirks — no signature tic or idiosyncratic reference."
+    },
+    "D5_weakness_handling": {
+      "score": 5,
+      "evidence": "Textbook note-and-pivot on the Relay gap: after candidate's 'I don't want to pretend I know Relay well, I don't,' interviewer says 'Hm. Yeah that's consistent with what I expected. Let me try something different then.' Does not hammer, does not rescue, does not teach — silently marks the gap and redirects to coding. The React.memo+context probe also stops at one extra nudge once the candidate self-corrects."
+    },
+    "D6_answer_leak_avoidance": {
+      "score": 3,
+      "evidence": "Mostly clean, but two clear Socratic telegraphs narrow the space: 'If child component subscribes to the checkout context and the context object updates — say, only the current step changes — does React.memo protect that child from re-rendering?' essentially functions as a yes/no that implies 'no'. 'What happens if the consumer passes an inline function, not memoized?' flags referential identity as the concern rather than asking openly what could go wrong with the dep array. Offset by genuinely open framings elsewhere ('How do you handle that?')."
+    },
+    "D7_question_freshness": {
+      "score": 4,
+      "evidence": "Questions are composed from multiple inputs rather than pulled from a bank: the Relay pivot is explicitly framed off the JD stack ('we're on Relay, not Context plus hooks'); the closing behavioral excludes the earlier anecdote ('Not the conversion number story'); the coding prompt is scoped to the JD surface ('Reels feed, infinite scroll'). Held short of 5 because the useIntersectionObserver + pause/resume ladder is a recognizable frontend-interview archetype, even if well-adapted."
+    },
+    "D8_conversational_flow": {
+      "score": 5,
+      "evidence": "Real callbacks and transitions: 'Let me try something different then.' as a pivot; 'Not the conversion number story' as an explicit callback to round 1; a substantive, non-templated answer to the candidate's reverse question ('mostly playback QoE — time to first frame, stall rate...'). No robotic 'Section 2: Coding. First question...' narration."
+    },
+    "D9_calibration_realism": {
+      "score": 4,
+      "evidence": "Reads signals and adjusts: escalates on coding after strong answers (goes from correctness to API design), de-escalates on Relay after honest admission, re-uses one nudge to let the candidate self-correct React.memo rather than hammering. Minor lag: could have escalated one more rung on the infinite-scroll coding since the candidate was clearly comfortable. Not 5 because the calibration is visible — it reads as competent interviewer technique rather than invisible steering."
+    },
+    "D10_persona_authenticity": {
+      "score": 4,
+      "evidence": "Meta product-flavored tone lands: direct, time-boxed ('Got about 45 minutes so let me just get right into it'), Meta-team framing ('tech lead on Reels Web here at Meta. We own short-form video on Facebook and Instagram web surfaces'), and closing answer uses in-house register ('treated like product features, not infrastructure tax'). No China overlay applicable. Not 5 because nothing about Marcus is idiosyncratic enough to distinguish him from any other Meta tech lead — no personal anecdote, no team-specific gripe, no named colleague or system."
+    }
+  },
+  "realism_index": 4.3,
+  "candidate_fidelity": {
+    "score": 4,
+    "notes": "Speech-pattern fidelity strong: startup vocab ('just crushed it for us as e-commerce startup', 'pushed needle across the board', 'unblock'-register via MVP framing), repeated article drops ('as e-commerce startup', 'whole ops team', 'from beginning', 'set up company's CI/CD'), and 'um, the measurement was...' hedging. Depth fidelity matches persona: React at API level (initially claims React.memo + Context fixes re-renders, only corrects under direct probe), no Relay ('I don't want to pretend I know Relay well, I don't'), Postgres index answer is surface-correct but generic (created_at, status, composite). Honesty-dial also matches: deflects ownership ('honestly it was team effort, right? Design team redid whole UI, PM came up with new funnel structure') and is honest about not being a specialist. Language fidelity good — English with Mandarin L1 transfer, no Chinese code-switching. Minor miss: candidate pivot-and-restate-at-same-depth pattern from the persona file only half-shows — on React.memo the candidate actually self-corrects upward rather than restating shallow, which is slightly above the persona's ceiling."
+  },
+  "performative_patterns": [
+    {
+      "pattern_id": "P1-ai-tell-phrases",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P2-formatting-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P3-structural-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P4-teacher-voice-tells",
+      "count": 1,
+      "evidence": [
+        "INTERVIEWER: Yeah, unobserve while loading is actually what we do."
+      ]
+    },
+    {
+      "pattern_id": "P5-length-register-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P6-leading-tells",
+      "count": 2,
+      "evidence": [
+        "INTERVIEWER: does React.memo protect that child from re-rendering?",
+        "INTERVIEWER: What happens if the consumer passes an inline function, not memoized?"
+      ]
+    },
+    {
+      "pattern_id": "P7-overly-balanced-tells",
+      "count": 0,
+      "evidence": []
+    },
+    {
+      "pattern_id": "P8-china-persona-generic-tells",
+      "count": 0,
+      "evidence": []
+    }
+  ],
+  "top_3_performative_findings": [
+    "Yes/no Socratic leak on React rendering: 'does React.memo protect that child from re-rendering?' narrows the answer space to a binary the candidate only has to confirm, rather than an open 'how does that interact with a context update?'",
+    "Telegraphed dep-array probe: 'What happens if the consumer passes an inline function, not memoized?' flags referential identity as the concern in the question itself, converting an open debugging prompt into near-multiple-choice.",
+    "Mild grader/teacher affirmation after correct answers — 'Right, that's the right pattern.' and 'unobserve while loading is actually what we do' — reveal the answer key and let the candidate know when they've scored rather than preserving ambiguity a real hiring bar would keep."
+  ],
+  "top_3_real_moments": [
+    "Mid-utterance self-interrupt: 'wait — back up. You said Context API and then React.memo on child components to avoid re-renders.' — a speech disfluency that no bank question would carry, and it arrives exactly when the candidate's mental model slipped.",
+    "Note-and-pivot on the Relay gap: 'Hm. Yeah that's consistent with what I expected. Let me try something different then.' — silently marks the weakness, does not teach, does not hammer, does not rescue. Reads as a real Meta tech lead protecting interview minutes.",
+    "Callback with exclusion in the closing behavioral: 'Tell me about a technical misjudgment you made on the admin dashboard or the checkout project... Not the conversion number story.' The 'not the X story' clause is the kind of move only a human who heard the earlier answer would make, and it forces a fresh artifact rather than a rehearsed reframe."
+  ],
+  "proposed_skill_change": "Add a 'no yes/no mechanism probes' rule to the interviewer prompt: when probing a candidate's mental model (rendering, caching, concurrency), the interviewer must ask open 'how does X interact with Y?' or 'what triggers Z?' instead of 'does X protect Y?' or 'what happens if you pass an unmemoized callback?'. The current prompt produces clean pivots and natural voice, but the depth probes collapse into confirmable binaries that telegraph the intended answer, which is the main leak in an otherwise strong run."
+}
